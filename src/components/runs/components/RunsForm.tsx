@@ -28,8 +28,16 @@ import {
 import { useAction, useMutation, useQuery } from "convex/react";
 import { api } from "../../../../convex/_generated/api";
 import { Doc, Id } from "../../../../convex/_generated/dataModel";
+import { LIMITES_CORRIDA } from "../../../../convex/model/limits";
 
 import { uploadVideoToRun } from "@/hooks/uploadVideo";
+import {
+  decimalString,
+  mensagemDeErro,
+  toDisplay,
+  toNumber,
+  undefinedParaNull,
+} from "@/lib/parse";
 import * as ImagePicker from "expo-image-picker";
 
 export function VideoPicker({
@@ -55,38 +63,19 @@ export function VideoPicker({
   );
 }
 
-// converte "28,5" -> 28.5 (teclado BR usa vírgula)
-function toNumber(v?: string): number | undefined {
-  if (v == null || v.trim() === "") return undefined;
-  const n = parseFloat(v.replace(",", "."));
-  return Number.isNaN(n) ? undefined : n;
-}
-
-// converte number -> string com vírgula pra exibir no input
-function toDisplay(v?: number): string {
-  if (v === undefined || v === null) return "";
-  return String(v).replace(".", ",");
-}
-
-const decimalString = z
-  .string()
-  .optional()
-  .refine((v) => !v || !Number.isNaN(parseFloat(v.replace(",", "."))), {
-    message: "Valor numérico inválido",
-  });
-
 const runsSchema = z.object({
   calango: z.string().min(1, "Selecione um calango"),
   ordem: z
     .string()
     .min(1, "A ordem é obrigatória")
-    .refine((v) => Number.isInteger(Number(v)) && Number(v) >= 1, {
-      message: "A ordem deve ser um número inteiro maior que 0",
+    .refine((v) => /^[1-9]\d?$/.test(v.trim()), {
+      message: "A ordem deve ser um número inteiro de 1 a 99",
     }),
-  temperatura: decimalString.refine((v) => !!v, {
-    message: "A temperatura é obrigatória",
-  }),
-  desempenho: decimalString,
+  temperatura: decimalString(LIMITES_CORRIDA.temperatura).refine(
+    (v) => !!v?.trim(),
+    { message: "A temperatura é obrigatória" },
+  ),
+  desempenho: decimalString(LIMITES_CORRIDA.desempenho),
 });
 
 type RunsFormData = z.infer<typeof runsSchema>;
@@ -116,6 +105,9 @@ export default function RunsForm({
   const [pendingVideo, setPendingVideo] =
     useState<ImagePicker.ImagePickerAsset | null>(null);
 
+  // corrida já criada cujo vídeo falhou: tentar de novo não cria outra
+  const [createdRunId, setCreatedRunId] = useState<Id<"runs"> | null>(null);
+
   const [error, setError] = useState("");
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [internalOpen, setInternalOpen] = useState(false);
@@ -141,6 +133,9 @@ export default function RunsForm({
 
   useEffect(() => {
     if (open) {
+      setPendingVideo(null);
+      setCreatedRunId(null);
+      setError("");
       form.reset({
         calango: run?.observationClientId ?? "",
         ordem: run ? String(run.ordem) : "1",
@@ -151,7 +146,6 @@ export default function RunsForm({
   }, [open, run]);
 
   const handleClose = () => {
-    form.reset();
     setOpen(false);
     onClose?.();
   };
@@ -161,39 +155,42 @@ export default function RunsForm({
     setError("");
 
     try {
-      let currentRunId: Id<"runs">;
-      if (run) {
-        await updateRun({
-          id: run._id,
-          observationClientId: values.calango,
-          ordem: Number(values.ordem),
-          temperatura: toNumber(values.temperatura)!,
-          desempenho: toNumber(values.desempenho),
-        });
-        currentRunId = run._id;
+      const dados = {
+        observationClientId: values.calango,
+        ordem: Number(values.ordem),
+        temperatura: toNumber(values.temperatura)!,
+        desempenho: toNumber(values.desempenho),
+      };
+
+      let currentRunId = run?._id ?? createdRunId;
+      if (currentRunId) {
+        await updateRun({ id: currentRunId, ...undefinedParaNull(dados) });
       } else {
         currentRunId = await createRun({
           clientId: Crypto.randomUUID(),
-          observationClientId: values.calango,
-          ordem: Number(values.ordem),
-          temperatura: toNumber(values.temperatura)!,
-          desempenho: toNumber(values.desempenho),
+          ...dados,
         });
+        setCreatedRunId(currentRunId);
       }
 
       if (pendingVideo) {
-        await uploadVideoToRun(
-          pendingVideo,
-          currentRunId,
-          generateUploadUrl,
-          attachVideoToRun,
-        );
+        try {
+          await uploadVideoToRun(
+            pendingVideo,
+            currentRunId,
+            generateUploadUrl,
+            attachVideoToRun,
+          );
+        } catch (err) {
+          throw new Error(
+            `A corrida foi salva, mas o vídeo não foi enviado (${mensagemDeErro(err)}). Tente de novo.`,
+          );
+        }
       }
 
       handleClose();
     } catch (err) {
-      const message = err instanceof Error ? err.message : "Ocorreu um erro";
-      setError(message);
+      setError(mensagemDeErro(err));
     } finally {
       setIsSubmitting(false);
     }
@@ -232,7 +229,12 @@ export default function RunsForm({
   );
 
   return (
-    <Dialog open={open} onOpenChange={setOpen}>
+    <Dialog
+      open={open}
+      onOpenChange={(value) => {
+        if (!isSubmitting) setOpen(value);
+      }}
+    >
       <DialogContent className="sm:max-w-[420px] w-[80vw]">
         <DialogHeader>
           <DialogTitle>{run ? "Editar run" : "Nova run"}</DialogTitle>
@@ -267,7 +269,7 @@ export default function RunsForm({
                         }
                       : undefined
                   }
-                  onValueChange={(option) => field.onChange(option?.value)}
+                  onValueChange={(option) => field.onChange(option?.value ?? "")}
                 >
                   <SelectTrigger className="w-full">
                     <SelectValue placeholder="Selecione um calango" />
@@ -330,7 +332,11 @@ export default function RunsForm({
         </View>
 
         <DialogFooter>
-          <Button variant="outline" onPress={handleClose}>
+          <Button
+            variant="outline"
+            onPress={handleClose}
+            disabled={isSubmitting}
+          >
             <Text>Cancelar</Text>
           </Button>
           <Button

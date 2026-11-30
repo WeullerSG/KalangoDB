@@ -1,6 +1,7 @@
 import { PutObjectCommand, S3Client } from "@aws-sdk/client-s3";
 import { getSignedUrl } from "@aws-sdk/s3-request-presigner";
-import { v } from "convex/values";
+import { getAuthUserId } from "@convex-dev/auth/server";
+import { ConvexError, v } from "convex/values";
 import { action } from "../../_generated/server";
 
 export function getR2Client() {
@@ -20,7 +21,16 @@ export const generateUploadUrl = action({
     contentType: v.string(),
   },
   handler: async (ctx, args) => {
-    const key = `races/${Date.now()}-${args.filename.replace(/\s+/g, "-")}`;
+    const userId = await getAuthUserId(ctx);
+    if (!userId) throw new ConvexError("Não autenticado");
+
+    // só letras, números, ".", "_" e "-": "#", "?" e acentos quebram a URL
+    const filename = args.filename
+      .normalize("NFD")
+      .replace(/[\u0300-\u036f]/g, "")
+      .replace(/[^\w.-]+/g, "-")
+      .slice(-80);
+    const key = `races/${Date.now()}-${filename}`;
 
     const command = new PutObjectCommand({
       Bucket: process.env.R2_BUCKET_NAME!,

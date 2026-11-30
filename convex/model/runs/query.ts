@@ -11,13 +11,14 @@ export const list = query({
     if (!userId) return [];
 
     if (args.observationClientId) {
-      return ctx.db
+      const runs = await ctx.db
         .query("runs")
         .withIndex("by_observation", (q) =>
           q.eq("observationClientId", args.observationClientId!),
         )
         .order("asc")
         .collect();
+      return runs.filter((run) => run.clientId === userId);
     }
 
     return ctx.db

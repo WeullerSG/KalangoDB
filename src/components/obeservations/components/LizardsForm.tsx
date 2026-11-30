@@ -18,35 +18,32 @@ import {
 } from "@/components/ui/select";
 import { zodResolver } from "@hookform/resolvers/zod";
 import * as Crypto from "expo-crypto";
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import { Controller, useForm } from "react-hook-form";
 import { ScrollView, Text, View } from "react-native";
 import * as z from "zod";
 
+import {
+  decimalString,
+  formatDataBR,
+  formatDataHoraBR,
+  mascaraDataHora,
+  mensagemDeErro,
+  parseDataBR,
+  parseDataHoraBR,
+  toDisplay,
+  toNumber,
+  undefinedParaNull,
+} from "@/lib/parse";
 import { useMutation } from "convex/react";
 import { MapPin, PawPrint, Ruler, Thermometer } from "lucide-react-native";
 import { api } from "../../../../convex/_generated/api";
 import { Doc } from "../../../../convex/_generated/dataModel";
-
-// converte "28,5" -> 28.5 (teclado BR usa vírgula)
-function toNumber(v?: string): number | undefined {
-  if (v == null || v.trim() === "") return undefined;
-  const n = parseFloat(v.replace(",", "."));
-  return Number.isNaN(n) ? undefined : n;
-}
-
-// converte number -> string com vírgula pra exibir no input
-function toDisplay(v?: number): string {
-  if (v === undefined || v === null) return "";
-  return String(v).replace(".", ",");
-}
-
-const decimalString = z
-  .string()
-  .optional()
-  .refine((v) => !v || !Number.isNaN(parseFloat(v.replace(",", "."))), {
-    message: "Valor numérico inválido",
-  });
+import {
+  capturaValida,
+  LIMITES_CALANGO,
+  solturaValida,
+} from "../../../../convex/model/limits";
 
 // onde o calango foi pego; o valor salvo já é o texto que vai pro CSV
 export const microhabitatOptions = [
@@ -82,70 +79,87 @@ function joinMicrohabitat(select?: string, outro?: string) {
   return select;
 }
 
-// "26/10/2026" -> timestamp (meio-dia, evita trocar de dia por fuso)
-function parseDataBR(v?: string): number | undefined {
-  const m = v?.trim().match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})$/);
-  if (!m) return undefined;
-  const [dia, mes, ano] = [Number(m[1]), Number(m[2]), Number(m[3])];
-  const d = new Date(ano, mes - 1, dia, 12);
-  const valida =
-    d.getFullYear() === ano && d.getMonth() === mes - 1 && d.getDate() === dia;
-  return valida ? d.getTime() : undefined;
-}
-
-// timestamp -> "26/10/2026"
-function formatDataBR(ts?: number): string {
-  if (!ts) return "";
-  const d = new Date(ts);
-  const pad = (n: number) => String(n).padStart(2, "0");
-  return `${pad(d.getDate())}/${pad(d.getMonth() + 1)}/${d.getFullYear()}`;
-}
-
 const lizardSchema = z
   .object({
-    nome: z.string().min(1, "Nome é obrigatório"),
-    notedAt: z.string().min(1, "Data é obrigatória"),
+    nome: z.string().trim().min(1, "Nome é obrigatório"),
+    notedAt: z
+      .string()
+      .min(1, "Data é obrigatória")
+      .superRefine((v, ctx) => {
+        const ts = parseDataHoraBR(v);
+        if (ts === undefined) {
+          ctx.addIssue({
+            code: "custom",
+            message: "Use uma data válida no formato DD/MM/AAAA HH:MM",
+          });
+        } else if (!capturaValida(ts)) {
+          ctx.addIssue({
+            code: "custom",
+            message: "A data não pode ser futura nem anterior a 1900",
+          });
+        }
+      }),
     dataSoltura: z
       .string()
       .optional()
       .refine((v) => !v?.trim() || parseDataBR(v) !== undefined, {
-        message: "Use o formato DD/MM/AAAA",
+        message: "Use uma data válida no formato DD/MM/AAAA",
       }),
 
     endereco: z.string().optional(),
     cep: z.string().optional(),
-    lat: decimalString,
-    lng: decimalString,
+    lat: decimalString(LIMITES_CALANGO.lat),
+    lng: decimalString(LIMITES_CALANGO.lng),
 
     exposicaoSol: z.string().optional(),
     sexo: z.string().optional(),
     microhabitat: z.string().optional(),
     microhabitatOutro: z.string().optional(),
 
-    tb: decimalString,
-    tSubstrato: decimalString,
-    tAr: decimalString,
+    tb: decimalString(LIMITES_CALANGO.tb),
+    tSubstrato: decimalString(LIMITES_CALANGO.tSubstrato),
+    tAr: decimalString(LIMITES_CALANGO.tAr),
 
-    ctMin: decimalString,
-    ctMax: decimalString,
-    tPref: decimalString,
+    ctMin: decimalString(LIMITES_CALANGO.ctMin),
+    ctMax: decimalString(LIMITES_CALANGO.ctMax),
+    tPref: decimalString(LIMITES_CALANGO.tPref),
 
-    crc: decimalString,
-    larguraCorpo: decimalString,
-    alturaCorpo: decimalString,
-    comprimentoCauda: decimalString,
-    comprimentoCabeca: decimalString,
-    alturaCabeca: decimalString,
-    larguraCabeca: decimalString,
-    pataDiantDir: decimalString,
-    pataDiantEsq: decimalString,
-    pataTrasDir: decimalString,
-    pataTrasEsq: decimalString,
+    crc: decimalString(LIMITES_CALANGO.crc),
+    larguraCorpo: decimalString(LIMITES_CALANGO.larguraCorpo),
+    alturaCorpo: decimalString(LIMITES_CALANGO.alturaCorpo),
+    comprimentoCauda: decimalString(LIMITES_CALANGO.comprimentoCauda),
+    comprimentoCabeca: decimalString(LIMITES_CALANGO.comprimentoCabeca),
+    alturaCabeca: decimalString(LIMITES_CALANGO.alturaCabeca),
+    larguraCabeca: decimalString(LIMITES_CALANGO.larguraCabeca),
+    pataDiantDir: decimalString(LIMITES_CALANGO.pataDiantDir),
+    pataDiantEsq: decimalString(LIMITES_CALANGO.pataDiantEsq),
+    pataTrasDir: decimalString(LIMITES_CALANGO.pataTrasDir),
+    pataTrasEsq: decimalString(LIMITES_CALANGO.pataTrasEsq),
   })
   .refine(
     (d) =>
       d.microhabitat !== MICROHABITAT_OUTRO || !!d.microhabitatOutro?.trim(),
     { message: "Descreva onde foi pego", path: ["microhabitatOutro"] },
+  )
+  .refine(
+    (d) => {
+      const captura = parseDataHoraBR(d.notedAt);
+      const soltura = parseDataBR(d.dataSoltura);
+      if (captura === undefined || soltura === undefined) return true;
+      return solturaValida(soltura, captura);
+    },
+    {
+      message: "A soltura não pode ser antes da captura",
+      path: ["dataSoltura"],
+    },
+  )
+  .refine(
+    (d) => {
+      const min = toNumber(d.ctMin);
+      const max = toNumber(d.ctMax);
+      return min === undefined || max === undefined || min <= max;
+    },
+    { message: "CTMax não pode ser menor que Tc mín", path: ["ctMax"] },
   );
 
 type LizardFormData = z.infer<typeof lizardSchema>;
@@ -158,13 +172,36 @@ interface AddLizards {
   onClose?: () => void;
 }
 
-function timestampToLocalInput(ts?: number) {
-  if (!ts) return "";
-  const d = new Date(ts);
-  const pad = (n: number) => String(n).padStart(2, "0");
-  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(
-    d.getHours(),
-  )}:${pad(d.getMinutes())}`;
+function getDefaultValues(notes?: Doc<"observations">): LizardFormData {
+  return {
+    nome: notes?.nome ?? "",
+    notedAt: formatDataHoraBR(notes ? notes.notedAt : Date.now()),
+    dataSoltura: formatDataBR(notes?.dataSoltura),
+    endereco: notes?.endereco ?? "",
+    cep: notes?.cep ?? "",
+    lat: toDisplay(notes?.lat),
+    lng: toDisplay(notes?.lng),
+    exposicaoSol: notes?.exposicaoSol ?? "",
+    sexo: notes?.sexo ?? "",
+    ...splitMicrohabitat(notes?.microhabitat),
+    tb: toDisplay(notes?.tb),
+    tSubstrato: toDisplay(notes?.tSubstrato),
+    tAr: toDisplay(notes?.tAr),
+    ctMin: toDisplay(notes?.ctMin),
+    ctMax: toDisplay(notes?.ctMax),
+    tPref: toDisplay(notes?.tPref),
+    crc: toDisplay(notes?.crc),
+    larguraCorpo: toDisplay(notes?.larguraCorpo),
+    alturaCorpo: toDisplay(notes?.alturaCorpo),
+    comprimentoCauda: toDisplay(notes?.comprimentoCauda),
+    comprimentoCabeca: toDisplay(notes?.comprimentoCabeca),
+    alturaCabeca: toDisplay(notes?.alturaCabeca),
+    larguraCabeca: toDisplay(notes?.larguraCabeca),
+    pataDiantDir: toDisplay(notes?.pataDiantDir),
+    pataDiantEsq: toDisplay(notes?.pataDiantEsq),
+    pataTrasDir: toDisplay(notes?.pataTrasDir),
+    pataTrasEsq: toDisplay(notes?.pataTrasEsq),
+  };
 }
 
 const exposicaoOptions = [
@@ -206,38 +243,20 @@ export default function LizardForm({
 
   const form = useForm<LizardFormData>({
     resolver: zodResolver(lizardSchema),
-    defaultValues: {
-      nome: notes?.nome ?? "",
-      notedAt:
-        timestampToLocalInput(notes?.notedAt) ||
-        timestampToLocalInput(Date.now()),
-      dataSoltura: formatDataBR(notes?.dataSoltura),
-      endereco: notes?.endereco ?? "",
-      cep: notes?.cep ?? "",
-      lat: toDisplay(notes?.lat),
-      lng: toDisplay(notes?.lng),
-      exposicaoSol: notes?.exposicaoSol ?? "",
-      sexo: notes?.sexo ?? "",
-      ...splitMicrohabitat(notes?.microhabitat),
-      tb: toDisplay(notes?.tb),
-      tSubstrato: toDisplay(notes?.tSubstrato),
-      tAr: toDisplay(notes?.tAr),
-      ctMin: toDisplay(notes?.ctMin),
-      ctMax: toDisplay(notes?.ctMax),
-      tPref: toDisplay(notes?.tPref),
-      crc: toDisplay(notes?.crc),
-      larguraCorpo: toDisplay(notes?.larguraCorpo),
-      alturaCorpo: toDisplay(notes?.alturaCorpo),
-      comprimentoCauda: toDisplay(notes?.comprimentoCauda),
-      comprimentoCabeca: toDisplay(notes?.comprimentoCabeca),
-      alturaCabeca: toDisplay(notes?.alturaCabeca),
-      larguraCabeca: toDisplay(notes?.larguraCabeca),
-      pataDiantDir: toDisplay(notes?.pataDiantDir),
-      pataDiantEsq: toDisplay(notes?.pataDiantEsq),
-      pataTrasDir: toDisplay(notes?.pataTrasDir),
-      pataTrasEsq: toDisplay(notes?.pataTrasEsq),
-    },
+    defaultValues: getDefaultValues(notes),
   });
+
+  // ao abrir, parte sempre dos dados atuais (notes?._id: não apaga o que está
+  // sendo digitado quando a lista atualiza com o formulário aberto)
+  useEffect(() => {
+    if (!open) return;
+    form.reset(getDefaultValues(notes));
+    setTab("geral");
+    setError("");
+    setDados({});
+    setLocError("");
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [open, notes?._id]);
 
   const microhabitatSelecionado = form.watch("microhabitat");
 
@@ -288,8 +307,6 @@ export default function LizardForm({
   const morfoErrors = countErrors(morfoFields);
 
   const handleClose = () => {
-    form.reset();
-    setTab("geral");
     setOpen(false);
     onClose?.();
   };
@@ -299,90 +316,52 @@ export default function LizardForm({
     setError("");
 
     try {
+      const dados = {
+        nome: values.nome,
+        notedAt: parseDataHoraBR(values.notedAt)!,
+        dataSoltura: parseDataBR(values.dataSoltura),
+
+        endereco: values.endereco || undefined,
+        cep: values.cep || undefined,
+        lat: toNumber(values.lat),
+        lng: toNumber(values.lng),
+
+        exposicaoSol: values.exposicaoSol || undefined,
+        sexo: values.sexo || undefined,
+        microhabitat: joinMicrohabitat(
+          values.microhabitat,
+          values.microhabitatOutro,
+        ),
+
+        tb: toNumber(values.tb),
+        tSubstrato: toNumber(values.tSubstrato),
+        tAr: toNumber(values.tAr),
+
+        ctMin: toNumber(values.ctMin),
+        ctMax: toNumber(values.ctMax),
+        tPref: toNumber(values.tPref),
+
+        crc: toNumber(values.crc),
+        larguraCorpo: toNumber(values.larguraCorpo),
+        alturaCorpo: toNumber(values.alturaCorpo),
+        comprimentoCauda: toNumber(values.comprimentoCauda),
+        comprimentoCabeca: toNumber(values.comprimentoCabeca),
+        alturaCabeca: toNumber(values.alturaCabeca),
+        larguraCabeca: toNumber(values.larguraCabeca),
+        pataDiantDir: toNumber(values.pataDiantDir),
+        pataDiantEsq: toNumber(values.pataDiantEsq),
+        pataTrasDir: toNumber(values.pataTrasDir),
+        pataTrasEsq: toNumber(values.pataTrasEsq),
+      };
+
       if (notes) {
-        await updateObservation({
-          id: notes._id,
-          nome: values.nome,
-          notedAt: new Date(values.notedAt).getTime(),
-          dataSoltura: parseDataBR(values.dataSoltura),
-
-          endereco: values.endereco || undefined,
-          cep: values.cep || undefined,
-          lat: toNumber(values.lat),
-          lng: toNumber(values.lng),
-
-          exposicaoSol: values.exposicaoSol || undefined,
-          sexo: values.sexo || undefined,
-          microhabitat: joinMicrohabitat(
-            values.microhabitat,
-            values.microhabitatOutro,
-          ),
-
-          tb: toNumber(values.tb),
-          tSubstrato: toNumber(values.tSubstrato),
-          tAr: toNumber(values.tAr),
-
-          ctMin: toNumber(values.ctMin),
-          ctMax: toNumber(values.ctMax),
-          tPref: toNumber(values.tPref),
-
-          crc: toNumber(values.crc),
-          larguraCorpo: toNumber(values.larguraCorpo),
-          alturaCorpo: toNumber(values.alturaCorpo),
-          comprimentoCauda: toNumber(values.comprimentoCauda),
-          comprimentoCabeca: toNumber(values.comprimentoCabeca),
-          alturaCabeca: toNumber(values.alturaCabeca),
-          larguraCabeca: toNumber(values.larguraCabeca),
-          pataDiantDir: toNumber(values.pataDiantDir),
-          pataDiantEsq: toNumber(values.pataDiantEsq),
-          pataTrasDir: toNumber(values.pataTrasDir),
-          pataTrasEsq: toNumber(values.pataTrasEsq),
-        });
+        await updateObservation({ id: notes._id, ...undefinedParaNull(dados) });
       } else {
-        await createObservation({
-          clientId: Crypto.randomUUID(),
-          nome: values.nome,
-          notedAt: new Date(values.notedAt).getTime(),
-          dataSoltura: parseDataBR(values.dataSoltura),
-
-          endereco: values.endereco || undefined,
-          cep: values.cep || undefined,
-          lat: toNumber(values.lat),
-          lng: toNumber(values.lng),
-
-          exposicaoSol: values.exposicaoSol || undefined,
-          sexo: values.sexo || undefined,
-          microhabitat: joinMicrohabitat(
-            values.microhabitat,
-            values.microhabitatOutro,
-          ),
-
-          tb: toNumber(values.tb),
-          tSubstrato: toNumber(values.tSubstrato),
-          tAr: toNumber(values.tAr),
-
-          ctMin: toNumber(values.ctMin),
-          ctMax: toNumber(values.ctMax),
-          tPref: toNumber(values.tPref),
-
-          crc: toNumber(values.crc),
-          larguraCorpo: toNumber(values.larguraCorpo),
-          alturaCorpo: toNumber(values.alturaCorpo),
-          comprimentoCauda: toNumber(values.comprimentoCauda),
-          comprimentoCabeca: toNumber(values.comprimentoCabeca),
-          alturaCabeca: toNumber(values.alturaCabeca),
-          larguraCabeca: toNumber(values.larguraCabeca),
-          pataDiantDir: toNumber(values.pataDiantDir),
-          pataDiantEsq: toNumber(values.pataDiantEsq),
-          pataTrasDir: toNumber(values.pataTrasDir),
-          pataTrasEsq: toNumber(values.pataTrasEsq),
-        });
+        await createObservation({ clientId: Crypto.randomUUID(), ...dados });
       }
       handleClose();
     } catch (err) {
-      const message = err instanceof Error ? err.message : "Ocorreu um erro";
-
-      setError(message);
+      setError(mensagemDeErro(err));
     } finally {
       setIsSubmitting(false);
     }
@@ -529,7 +508,8 @@ export default function LizardForm({
           </Label>
           <Input
             aria-labelledby={name}
-            inputMode="decimal"
+            // teclado decimal do iPhone não tem "-", necessário nas coordenadas
+            inputMode={name === "lat" || name === "lng" ? "text" : "decimal"}
             placeholder="0,0"
             value={field.value ?? ""}
             onChangeText={field.onChange}
@@ -553,7 +533,12 @@ export default function LizardForm({
   );
 
   return (
-    <Dialog open={open} onOpenChange={setOpen}>
+    <Dialog
+      open={open}
+      onOpenChange={(value) => {
+        if (!isSubmitting) setOpen(value);
+      }}
+    >
       <DialogContent className="sm:max-w-[520px]">
         <DialogHeader>
           <DialogTitle>{notes ? "Editar calango" : "Novo calango"}</DialogTitle>
@@ -639,8 +624,13 @@ export default function LizardForm({
                     <Label nativeID="notedAt">Data e hora</Label>
                     <Input
                       aria-labelledby="notedAt"
+                      placeholder="DD/MM/AAAA HH:MM"
+                      inputMode="numeric"
+                      maxLength={16}
                       value={field.value}
-                      onChangeText={field.onChange}
+                      onChangeText={(texto) =>
+                        field.onChange(mascaraDataHora(texto))
+                      }
                       onBlur={field.onBlur}
                       editable={!isSubmitting}
                     />
@@ -665,7 +655,9 @@ export default function LizardForm({
                       inputMode="numeric"
                       maxLength={10}
                       value={field.value ?? ""}
-                      onChangeText={field.onChange}
+                      onChangeText={(texto) =>
+                        field.onChange(mascaraDataHora(texto))
+                      }
                       onBlur={field.onBlur}
                       editable={!isSubmitting}
                     />
@@ -972,7 +964,11 @@ export default function LizardForm({
         </ScrollView>
 
         <DialogFooter>
-          <Button variant="outline" onPress={handleClose}>
+          <Button
+            variant="outline"
+            onPress={handleClose}
+            disabled={isSubmitting}
+          >
             <Text>Cancelar</Text>
           </Button>
           <Button
