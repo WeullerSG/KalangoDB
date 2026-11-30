@@ -63,9 +63,15 @@ export default function LizardsDetails({
     onViewRuns?.(lizardId._id);
   };
 
-  const abrirNoGoogleMaps = (latitude: any, longitude: any) => {
-    const url = `https://maps.google.com/?q=${latitude},${longitude}`;
-    Linking.openURL(url);
+  const abrirNoGoogleMaps = () => {
+    const { lat, lng, endereco, cep } = lizardId;
+    const busca =
+      lat !== undefined && lng !== undefined
+        ? `${lat},${lng}`
+        : [endereco, cep].filter(Boolean).join(" ");
+    Linking.openURL(
+      `https://maps.google.com/?q=${encodeURIComponent(busca)}`,
+    );
   };
 
   const runs =
@@ -174,7 +180,7 @@ export default function LizardsDetails({
           {lizardId.endereco && (
             <Pressable
               className="flex-row items-start gap-2 p-2 rounded-lg active:bg-green-900/10"
-              onPress={() => abrirNoGoogleMaps(lizardId.lat, lizardId.lng)}
+              onPress={abrirNoGoogleMaps}
             >
               <MapPin size={16} color="#a0c496" style={{ marginTop: 4 }} />
               <Text className="text-[#a0c496] text-sm flex-1">
@@ -292,8 +298,19 @@ export default function LizardsDetails({
         )}
 
         {/* Morfometria */}
-        {(lizardId.crc !== undefined ||
-          lizardId.comprimentoCauda !== undefined) && (
+        {[
+          lizardId.crc,
+          lizardId.comprimentoCauda,
+          lizardId.comprimentoCabeca,
+          lizardId.alturaCabeca,
+          lizardId.larguraCabeca,
+          lizardId.larguraCorpo,
+          lizardId.alturaCorpo,
+          lizardId.pataDiantDir,
+          lizardId.pataDiantEsq,
+          lizardId.pataTrasDir,
+          lizardId.pataTrasEsq,
+        ].some((medida) => medida !== undefined) && (
           <View className="gap-2 pb-5">
             <Text className="text-[#718477] text-xs font-semibold uppercase tracking-wider px-1">
               Morfometria
@@ -361,7 +378,7 @@ export default function LizardsDetails({
                   </Text>
                 </View>
               )}
-              {lizardId.alturaCorpo !== undefined && (
+              {lizardId.pataDiantEsq !== undefined && (
                 <View className="flex-row justify-between bg-white rounded-2xl p-4">
                   <Text className="text-foreground font-semibold">
                     Pata diant. esquerda
@@ -381,7 +398,7 @@ export default function LizardsDetails({
                   </Text>
                 </View>
               )}
-              {lizardId.alturaCorpo !== undefined && (
+              {lizardId.pataTrasEsq !== undefined && (
                 <View className="flex-row justify-between bg-white rounded-2xl p-4">
                   <Text className="text-foreground font-semibold">
                     Pata tras. esquerda

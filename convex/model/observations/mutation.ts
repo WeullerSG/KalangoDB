@@ -1,6 +1,15 @@
-import { getAuthUserId } from "@convex-dev/auth/server";
 import { v } from "convex/values";
 import { mutation } from "../../_generated/server";
+import {
+  exigirCalangoDoUsuario,
+  exigirUsuario,
+  nullParaUndefined,
+  validarCalango,
+} from "../validate";
+
+// null = apagar o campo
+const textoOuNull = v.optional(v.union(v.string(), v.null()));
+const numeroOuNull = v.optional(v.union(v.number(), v.null()));
 
 export const create = mutation({
   args: {
@@ -48,8 +57,8 @@ export const create = mutation({
     mediaType: v.optional(v.string()),
   },
   handler: async (ctx, args) => {
-    const clientId = await getAuthUserId(ctx);
-    if (!clientId) throw new Error("Não autenticado");
+    const clientId = await exigirUsuario(ctx);
+    validarCalango(args);
     return await ctx.db.insert("observations", {
       clientId,
       nome: args.nome, // "Priscilla"
@@ -103,42 +112,46 @@ export const update = mutation({
 
     nome: v.string(),
     notedAt: v.number(),
-    dataSoltura: v.optional(v.number()),
+    dataSoltura: numeroOuNull,
 
-    endereco: v.optional(v.string()),
-    cep: v.optional(v.string()),
-    lat: v.optional(v.number()),
-    lng: v.optional(v.number()),
+    endereco: textoOuNull,
+    cep: textoOuNull,
+    lat: numeroOuNull,
+    lng: numeroOuNull,
 
-    exposicaoSol: v.optional(v.string()),
-    sexo: v.optional(v.string()),
-    microhabitat: v.optional(v.string()),
+    exposicaoSol: textoOuNull,
+    sexo: textoOuNull,
+    microhabitat: textoOuNull,
 
-    tb: v.optional(v.number()),
-    tSubstrato: v.optional(v.number()),
-    tAr: v.optional(v.number()),
+    tb: numeroOuNull,
+    tSubstrato: numeroOuNull,
+    tAr: numeroOuNull,
 
-    ctMin: v.optional(v.number()),
-    ctMax: v.optional(v.number()),
-    tPref: v.optional(v.number()),
+    ctMin: numeroOuNull,
+    ctMax: numeroOuNull,
+    tPref: numeroOuNull,
 
-    crc: v.optional(v.number()),
-    larguraCorpo: v.optional(v.number()),
-    alturaCorpo: v.optional(v.number()),
-    comprimentoCauda: v.optional(v.number()),
-    comprimentoCabeca: v.optional(v.number()),
-    alturaCabeca: v.optional(v.number()),
-    larguraCabeca: v.optional(v.number()),
-    pataDiantDir: v.optional(v.number()),
-    pataDiantEsq: v.optional(v.number()),
-    pataTrasDir: v.optional(v.number()),
-    pataTrasEsq: v.optional(v.number()),
+    crc: numeroOuNull,
+    larguraCorpo: numeroOuNull,
+    alturaCorpo: numeroOuNull,
+    comprimentoCauda: numeroOuNull,
+    comprimentoCabeca: numeroOuNull,
+    alturaCabeca: numeroOuNull,
+    larguraCabeca: numeroOuNull,
+    pataDiantDir: numeroOuNull,
+    pataDiantEsq: numeroOuNull,
+    pataTrasDir: numeroOuNull,
+    pataTrasEsq: numeroOuNull,
   },
 
   handler: async (ctx, args) => {
     const { id, ...dados } = args;
 
-    await ctx.db.patch(id, dados);
+    const userId = await exigirUsuario(ctx);
+    await exigirCalangoDoUsuario(ctx, id, userId);
+    validarCalango(dados);
+
+    await ctx.db.patch(id, nullParaUndefined(dados));
 
     return id;
   },

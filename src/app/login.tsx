@@ -25,8 +25,22 @@ export function Login() {
 
   const handleSubmit = () => {
     const submittedStep = step;
+    const emailLimpo = email.trim();
     setError(null);
-    void signIn("password", { email, password, flow: step })
+    if (!/^\S+@\S+\.\S+$/.test(emailLimpo)) {
+      setError("Digite um email válido.");
+      return;
+    }
+    if (!password) {
+      setError("Digite a senha.");
+      return;
+    }
+    // mínimo exigido pelo provider Password do Convex Auth
+    if (step === "signUp" && password.length < 8) {
+      setError("A senha deve ter pelo menos 8 caracteres.");
+      return;
+    }
+    void signIn("password", { email: emailLimpo, password, flow: step })
       .then(() => {
         if (submittedStep === "signUp") {
           setAccountCreated(true);
@@ -41,7 +55,12 @@ export function Login() {
         } else if (message.includes("InvalidSecret")) {
           setError("Senha incorreta.");
         } else {
-          setError("Não foi possível concluir. Tente novamente.");
+          // em produção o Convex oculta o motivo original
+          setError(
+            submittedStep === "signIn"
+              ? "Não foi possível entrar. Confira o email e a senha."
+              : "Não foi possível criar a conta. Esse email já pode estar cadastrado.",
+          );
         }
       });
   };

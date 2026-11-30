@@ -7,7 +7,7 @@ export const getUserDataForExport = query({
   handler: async (ctx) => {
     const userId = await getAuthUserId(ctx);
     if (userId === null) {
-      throw new Error("Não autenticado");
+      return []; // logout: não derruba a tela
     }
 
     const observations = await ctx.db
@@ -25,10 +25,9 @@ export const getUserDataForExport = query({
         )
         .collect();
 
-      const corridas: (number | string)[] = [1, 2, 3, 4, 5].map((n) => {
-        const run = runs.find((r) => r.ordem === n);
-        return run?.desempenho ?? "";
-      });
+      const corridas = runs
+        .filter((r) => r.clientId === userId)
+        .map((r) => ({ ordem: r.ordem, desempenho: r.desempenho }));
 
       const local = [obs.endereco, obs.cep, obs.lat, obs.lng]
         .filter((v) => v !== undefined && v !== null && v !== "")
@@ -36,10 +35,9 @@ export const getUserDataForExport = query({
 
       rows.push({
         id: obs.nome,
-        data: new Date(obs.notedAt).toLocaleDateString("pt-BR"),
-        dataSoltura: obs.dataSoltura
-          ? new Date(obs.dataSoltura).toLocaleDateString("pt-BR")
-          : "",
+        // timestamps: o app formata no fuso do aparelho (o servidor é UTC)
+        data: obs.notedAt,
+        dataSoltura: obs.dataSoltura,
         local,
 
         exposicaoAoSol: obs.exposicaoSol ?? "",
@@ -64,11 +62,7 @@ export const getUserDataForExport = query({
 
         tcmin: obs.ctMin ?? "",
 
-        corrida1: corridas[0],
-        corrida2: corridas[1],
-        corrida3: corridas[2],
-        corrida4: corridas[3],
-        corrida5: corridas[4],
+        corridas,
 
         tcmax: obs.ctMax ?? "",
       });

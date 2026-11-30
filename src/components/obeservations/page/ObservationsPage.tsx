@@ -7,6 +7,7 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { exportToCsv } from "@/hooks/useCsvExport";
+import { mensagemDeErro } from "@/lib/parse";
 import { useAuthActions } from "@convex-dev/auth/react";
 import { useQuery } from "convex/react";
 import { Download, LogOut, Search, Settings } from "lucide-react-native";
@@ -28,9 +29,18 @@ export default function ObservationsPage({
   const calangos = useQuery(api.observations.list) || [];
   const [busca, setBusca] = useState("");
   const data = useQuery(api.exports.getUserDataForExport);
+  const [exportError, setExportError] = useState("");
   const handleExport = async () => {
-    if (!data) return;
-    await exportToCsv(data, "kalango-dados");
+    setExportError("");
+    if (!data) {
+      setExportError("Os dados ainda estão carregando. Tente de novo.");
+      return;
+    }
+    try {
+      await exportToCsv(data, "kalango-dados");
+    } catch (err) {
+      setExportError(mensagemDeErro(err));
+    }
   };
   const [selectedLizard, setSelectedLizard] =
     useState<Doc<"observations"> | null>(null);
@@ -95,7 +105,7 @@ export default function ObservationsPage({
             </DropdownMenuItem>
             <DropdownMenuSeparator />
             <DropdownMenuItem>
-              <Button variant={"ghost"} onPress={() => signOut}>
+              <Button variant={"ghost"} onPress={() => void signOut()}>
                 <LogOut size={24} />
                 <Text>Sair</Text>
               </Button>
@@ -103,6 +113,10 @@ export default function ObservationsPage({
           </DropdownMenuContent>
         </DropdownMenu>
       </View>
+
+      {exportError ? (
+        <Text className="px-4 mt-2 text-sm text-red-600">{exportError}</Text>
+      ) : null}
 
       <View className="px-4 mt-4">
         <View className="flex-row items-center bg-white rounded-xl px-3 py-2 gap-2">
