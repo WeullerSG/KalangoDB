@@ -12,9 +12,10 @@ import { useAuthActions } from "@convex-dev/auth/react";
 import { useQuery } from "convex/react";
 import { Download, LogOut, Search, Settings } from "lucide-react-native";
 import { useEffect, useMemo, useState } from "react";
-import { ScrollView, Text, TextInput, View } from "react-native";
+import { Pressable, ScrollView, Text, TextInput, View } from "react-native";
 import { api } from "../../../../convex/_generated/api";
 import { Doc, Id } from "../../../../convex/_generated/dataModel";
+import { GRUPOS, grupoDe } from "../../../../convex/model/especies";
 import LizardsCard from "../components/lizardsCard";
 import LizardsDetails from "./LizardsDetails";
 
@@ -28,6 +29,8 @@ export default function ObservationsPage({
   const { signOut } = useAuthActions();
   const calangos = useQuery(api.observations.list) || [];
   const [busca, setBusca] = useState("");
+  // "" = todos os grupos
+  const [grupoFiltro, setGrupoFiltro] = useState("");
   const data = useQuery(api.exports.getUserDataForExport);
   const [exportError, setExportError] = useState("");
   const handleExport = async () => {
@@ -56,10 +59,15 @@ export default function ObservationsPage({
   }, [calangos]);
 
   const filtrados = useMemo(() => {
-    if (!busca.trim()) return calangos;
-    const termo = busca.toLowerCase();
-    return calangos.filter((c) => c.nome.toLowerCase().includes(termo));
-  }, [calangos, busca]);
+    const termo = busca.trim().toLowerCase();
+    return calangos.filter(
+      (c) =>
+        (!grupoFiltro || grupoDe(c) === grupoFiltro) &&
+        (!termo ||
+          c.nome.toLowerCase().includes(termo) ||
+          !!c.especie?.toLowerCase().includes(termo)),
+    );
+  }, [calangos, busca, grupoFiltro]);
 
   if (selectedLizard) {
     return (
@@ -80,12 +88,14 @@ export default function ObservationsPage({
           </Text>
           <View className="flex-row items-center gap-2 mt-1">
             <Text className="text-2xl font-bold text-[#3d6d11] tracking-tight">
-              Meus calangos
+              Meus registros
             </Text>
           </View>
           <View className="rounded-full py-0.5">
             <Text className="text-[15px] font-medium text-[#3d6d11]">
-              {calangos.length} registros
+              {filtrados.length === calangos.length
+                ? `${calangos.length} registros`
+                : `${filtrados.length} de ${calangos.length} registros`}
             </Text>
           </View>
         </View>
@@ -122,7 +132,7 @@ export default function ObservationsPage({
         <View className="flex-row items-center bg-white rounded-xl px-3 py-2 gap-2">
           <Search size={18} color="#9ca3af" />
           <TextInput
-            placeholder="Buscar por nome"
+            placeholder="Buscar por registro ou espécie"
             placeholderTextColor="#9ca3af"
             value={busca}
             onChangeText={setBusca}
@@ -130,6 +140,36 @@ export default function ObservationsPage({
           />
         </View>
       </View>
+
+      <ScrollView
+        horizontal
+        className="mt-3 flex-grow-0"
+        contentContainerClassName="px-4 gap-2"
+        showsHorizontalScrollIndicator={false}
+      >
+        {[{ value: "", label: "Todos" }, ...GRUPOS].map((g) => {
+          const ativo = grupoFiltro === g.value;
+          return (
+            <Pressable
+              key={g.value || "todos"}
+              onPress={() => setGrupoFiltro(g.value)}
+              className={`rounded-full px-4 py-1.5 border ${
+                ativo
+                  ? "bg-[#365946] border-[#365946]"
+                  : "bg-white border-[#e8e4d8]"
+              }`}
+            >
+              <Text
+                className={`text-sm font-medium ${
+                  ativo ? "text-white" : "text-[#365946]"
+                }`}
+              >
+                {g.label}
+              </Text>
+            </Pressable>
+          );
+        })}
+      </ScrollView>
 
       <ScrollView
         className="flex-1 mt-4"

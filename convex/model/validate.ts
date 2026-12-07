@@ -10,6 +10,7 @@ import {
   LIMITES_CORRIDA,
   solturaValida,
 } from "./limits";
+import { GRUPOS, OPCOES, SEXOS } from "./especies";
 
 // ConvexError: a mensagem chega ao app também em produção
 function falha(mensagem: string): never {
@@ -34,8 +35,10 @@ export function validarCalango(dados: {
   dataSoltura?: number | null;
   ctMin?: number | null;
   ctMax?: number | null;
-}) {
-  if (!dados.nome.trim()) falha("Nome é obrigatório");
+  grupo?: string | null;
+  sexo?: string | null;
+} & { [K in keyof typeof OPCOES]?: string | null }) {
+  if (!dados.nome.trim()) falha("Número de registro é obrigatório");
   if (!capturaValida(dados.notedAt)) falha("Data de captura inválida");
   if (
     dados.dataSoltura != null &&
@@ -44,6 +47,19 @@ export function validarCalango(dados: {
     falha("Data de soltura inválida ou anterior à captura");
   }
   checarLimites(dados, LIMITES_CALANGO);
+
+  if (dados.grupo != null && !GRUPOS.some((g) => g.value === dados.grupo)) {
+    falha("Grupo inválido");
+  }
+  if (dados.sexo != null && !SEXOS.some((s) => s.value === dados.sexo)) {
+    falha("Sexo inválido");
+  }
+  for (const campo of Object.keys(OPCOES) as (keyof typeof OPCOES)[]) {
+    const valor = dados[campo];
+    if (valor != null && !(OPCOES[campo] as readonly string[]).includes(valor)) {
+      falha(`Opção inválida em ${campo}`);
+    }
+  }
   if (
     dados.ctMin != null &&
     dados.ctMax != null &&

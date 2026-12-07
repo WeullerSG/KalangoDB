@@ -19,6 +19,10 @@ export const generateUploadUrl = action({
   args: {
     filename: v.string(),
     contentType: v.string(),
+    // vídeo de corrida, foto principal ou canto gravado
+    pasta: v.optional(
+      v.union(v.literal("races"), v.literal("fotos"), v.literal("cantos")),
+    ),
   },
   handler: async (ctx, args) => {
     const userId = await getAuthUserId(ctx);
@@ -30,7 +34,7 @@ export const generateUploadUrl = action({
       .replace(/[\u0300-\u036f]/g, "")
       .replace(/[^\w.-]+/g, "-")
       .slice(-80);
-    const key = `races/${Date.now()}-${filename}`;
+    const key = `${args.pasta ?? "races"}/${Date.now()}-${filename}`;
 
     const command = new PutObjectCommand({
       Bucket: process.env.R2_BUCKET_NAME!,

@@ -1,31 +1,85 @@
 // hooks/useCsvExport.ts
-import { formatDataBR } from "@/lib/parse";
+import { formatDataBR, formatDataHoraBR } from "@/lib/parse";
+import {
+  grupoDe,
+  labelGrupo,
+  labelSexo,
+} from "../../convex/model/especies";
 import Papa from "papaparse";
 
-const columns = [
-  { key: "id", label: "ID" },
-  { key: "data", label: "Data" },
-  { key: "dataSoltura", label: "Data de soltura" },
-  { key: "local", label: "Local" },
-  { key: "exposicaoAoSol", label: "Exposição ao sol" },
+// Ordem da planilha de campo; depois, os campos que já existiam para os calangos.
+// key = campo salvo no Convex (exports.ts devolve os campos crus).
+const columns: { key: string; label: string; tipo?: "data" | "hora" | "sexo" | "grupo" }[] = [
+  { key: "grupo", label: "Grupo", tipo: "grupo" },
+  { key: "nome", label: "Numero Registro_Coleta" },
+  { key: "endereco", label: "Localidade" },
+  { key: "cep", label: "CEP" },
+  { key: "notedAt", label: "Data", tipo: "data" },
+  { key: "notedAt", label: "Hora_Registro", tipo: "hora" },
+  { key: "lat", label: "Latitude (Decimal)" },
+  { key: "lng", label: "Longitude (Decimal)" },
+  { key: "altitude", label: "Altitude (m)" },
+  { key: "especie", label: "Especie" },
+  { key: "estadio", label: "Estadio" },
+  { key: "sexo", label: "Sexo", tipo: "sexo" },
+  { key: "estadoGeral", label: "Estado_Geral" },
+  { key: "comprimentoTotal", label: "Comprimento_Total (mm)" },
+  { key: "comprimentoCauda", label: "Comprimento_Cauda (mm)" },
+  { key: "comprimentoTibia", label: "Comprimento da tíbia (mm)" },
+  { key: "substrato", label: "Substrato" },
+  { key: "distanciaSolo", label: "Distancia_Solo (cm)" },
+  { key: "tAr", label: "Temp_Ar_1m (°C)" },
+  { key: "tSubstrato", label: "Temp_Substrato (°C)" },
+  { key: "atividade", label: "Atividade" },
+  { key: "comportamento", label: "Comportamento_Manipulacao" },
+  { key: "presencaLua", label: "Presenca_Lua" },
+  { key: "clima", label: "Clima_Condicao" },
+  { key: "metodoAmostragem", label: "Metodo_Amostragem" },
+  { key: "fotoUrl", label: "ID_Foto_Principal" },
+  { key: "comprimentoCabeca", label: "Comprimento da cabeça (mm)" },
+  { key: "larguraCabeca", label: "Largura da cabeça (mm)" },
+  { key: "distanciaOlhos", label: "Distância entre olhos (mm)" },
+  { key: "distanciaFocinhoOlho", label: "Distância focinho-olho (mm)" },
+  { key: "circunferenciaCauda", label: "Circunferência da cauda (mm)" },
+  { key: "canto", label: "Canto" },
+  { key: "cantoUrl", label: "Canto gravado" },
+  { key: "observacoes", label: "Observacoes" },
+
+  // calangos (lagartos)
+  { key: "dataSoltura", label: "Data de soltura", tipo: "data" },
+  { key: "exposicaoSol", label: "Exposição ao sol" },
   { key: "microhabitat", label: "Microhabitat" },
-  { key: "sexo", label: "Sexo" },
   { key: "tb", label: "Tb" },
-  { key: "tSubstrato", label: "Tsubstrato" },
-  { key: "tAr", label: "T ar" },
   { key: "crc", label: "CRC" },
-  { key: "larguraDoCorpo", label: "Largura do corpo" },
-  { key: "alturaDoCorpo", label: "Altura do corpo" },
-  { key: "comprimentoDaCauda", label: "Comprimento da cauda" },
-  { key: "comprimentoDaCabeca", label: "Comprimento da cabeça" },
-  { key: "alturaDaCabeca", label: "Altura da cabeça" },
-  { key: "larguraDaCabeca", label: "Largura da cabeça" },
-  { key: "pataDianteiraDireita", label: "Pata dianteira direita" },
-  { key: "pataDianteiraEsquerda", label: "Pata dianteira esquerda" },
-  { key: "pataTraseiraDireita", label: "Pata traseira direita" },
-  { key: "pataTraseiraEsquerda", label: "Pata traseira esquerda" },
-  { key: "tcmin", label: "Tcmin" },
+  { key: "larguraCorpo", label: "Largura do corpo" },
+  { key: "alturaCorpo", label: "Altura do corpo" },
+  { key: "alturaCabeca", label: "Altura da cabeça" },
+  { key: "pataDiantDir", label: "Pata dianteira direita" },
+  { key: "pataDiantEsq", label: "Pata dianteira esquerda" },
+  { key: "pataTrasDir", label: "Pata traseira direita" },
+  { key: "pataTrasEsq", label: "Pata traseira esquerda" },
+  { key: "tPref", label: "T pref" },
+  { key: "ctMin", label: "Tcmin" },
 ];
+
+function formatarColuna(
+  row: Linha,
+  { key, tipo }: (typeof columns)[number],
+): string {
+  const valor = row[key];
+  switch (tipo) {
+    case "data":
+      return formatDataBR(valor);
+    case "hora":
+      return formatDataHoraBR(valor).slice(11);
+    case "sexo":
+      return labelSexo(valor);
+    case "grupo":
+      return labelGrupo(grupoDe({ grupo: valor }));
+    default:
+      return formatarCelula(valor);
+  }
+}
 
 const CORRIDAS_MIN = 5; // colunas sempre presentes, mesmo vazias
 
@@ -70,13 +124,9 @@ export function montarCsv(data: Linha[]): string {
     "Tcmax",
   ];
   const rows = data.map((row) => [
-    ...columns.map(({ key }) =>
-      key === "data" || key === "dataSoltura"
-        ? formatDataBR(row[key])
-        : formatarCelula(row[key]),
-    ),
+    ...columns.map((coluna) => formatarColuna(row, coluna)),
     ...ordens.map((n) => formatarCorrida(row.corridas, n)),
-    formatarCelula(row.tcmax),
+    formatarCelula(row.ctMax),
   ]);
 
   return (

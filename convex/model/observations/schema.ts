@@ -1,7 +1,33 @@
 import { defineTable } from "convex/server";
 import { v } from "convex/values";
 
+// campos da planilha de campo (vários grupos)
+export const camposPlanilha = {
+  grupo: v.optional(v.string()), // "serpentes" | "lagartos" | "anfibios" | "jacares"; vazio = lagartos
+  especie: v.optional(v.string()),
+  estadio: v.optional(v.string()),
+  estadoGeral: v.optional(v.string()),
+  substrato: v.optional(v.string()),
+  atividade: v.optional(v.string()),
+  comportamento: v.optional(v.string()), // comportamento na manipulação
+  presencaLua: v.optional(v.string()),
+  clima: v.optional(v.string()),
+  metodoAmostragem: v.optional(v.string()),
+  canto: v.optional(v.string()), // anfíbios
+  observacoes: v.optional(v.string()),
+
+  altitude: v.optional(v.number()), // m
+  distanciaSolo: v.optional(v.number()), // cm
+  comprimentoTotal: v.optional(v.number()), // mm
+  comprimentoTibia: v.optional(v.number()), // mm, anfíbios
+  distanciaOlhos: v.optional(v.number()), // mm, jacarés
+  distanciaFocinhoOlho: v.optional(v.number()), // mm, jacarés
+  circunferenciaCauda: v.optional(v.number()), // mm, jacarés
+};
+
 export const ObservationsTable = defineTable({
+  ...camposPlanilha,
+
   clientId: v.id("users"),
   nome: v.string(), // "Priscilla"
   notedAt: v.number(),
@@ -44,4 +70,10 @@ export const ObservationsTable = defineTable({
   // mídia (como já montamos antes)
   mediaId: v.optional(v.id("_storage")),
   mediaType: v.optional(v.string()),
+
+  // foto principal e canto gravado (R2)
+  fotoKey: v.optional(v.string()),
+  fotoUrl: v.optional(v.string()),
+  cantoKey: v.optional(v.string()),
+  cantoUrl: v.optional(v.string()),
 }).index("by_client_id", ["clientId"]);

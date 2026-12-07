@@ -28,6 +28,7 @@ import {
 import { useAction, useMutation, useQuery } from "convex/react";
 import { api } from "../../../../convex/_generated/api";
 import { Doc, Id } from "../../../../convex/_generated/dataModel";
+import { campoVisivel, grupoDe } from "../../../../convex/model/especies";
 import { LIMITES_CORRIDA } from "../../../../convex/model/limits";
 
 import { uploadVideoToRun } from "@/hooks/uploadVideo";
@@ -95,7 +96,10 @@ export default function RunsForm({
 }: AddRunsProps) {
   const calangos = useQuery(api.observations.list) || [];
 
-  const lizard = calangos.map((calango) => ({
+  // corridas são só de lagartos (os registros antigos contam como lagartos)
+  const lizard = calangos
+    .filter((calango) => campoVisivel("corridas", grupoDe(calango)))
+    .map((calango) => ({
     label: calango.nome,
     value: calango._id,
   }));

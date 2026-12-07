@@ -2,11 +2,14 @@
 export type Limite = { min: number; max: number };
 
 const TEMPERATURA: Limite = { min: -20, max: 80 }; // °C
-const MEDIDA: Limite = { min: 0, max: 2000 }; // mm
+// mm; até 10 m cobre serpentes e jacarés grandes
+const MEDIDA: Limite = { min: 0, max: 10000 };
 
 export const LIMITES_CALANGO = {
   lat: { min: -90, max: 90 },
   lng: { min: -180, max: 180 },
+  altitude: { min: -500, max: 9000 }, // m
+  distanciaSolo: { min: 0, max: 10000 }, // cm
 
   tb: TEMPERATURA,
   tSubstrato: TEMPERATURA,
@@ -26,6 +29,11 @@ export const LIMITES_CALANGO = {
   pataDiantEsq: MEDIDA,
   pataTrasDir: MEDIDA,
   pataTrasEsq: MEDIDA,
+  comprimentoTotal: MEDIDA,
+  comprimentoTibia: MEDIDA,
+  distanciaOlhos: MEDIDA,
+  distanciaFocinhoOlho: MEDIDA,
+  circunferenciaCauda: MEDIDA,
 } satisfies Record<string, Limite>;
 
 export const LIMITES_CORRIDA = {
