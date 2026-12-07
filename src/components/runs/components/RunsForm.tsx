@@ -335,18 +335,19 @@ export default function RunsForm({
           )}
         </View>
 
-        <DialogFooter>
+        <DialogFooter className="flex-row gap-2">
           <Button
             variant="outline"
             onPress={handleClose}
             disabled={isSubmitting}
+            className="flex-1 sm:flex-none"
           >
             <Text>Cancelar</Text>
           </Button>
           <Button
             disabled={isSubmitting}
             onPress={form.handleSubmit(handleSubmit)}
-            className="bg-[#9acd32]"
+            className="flex-1 sm:flex-none bg-[#9acd32]"
             variant="secondary"
           >
             <Text>

@@ -20,7 +20,13 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import * as Crypto from "expo-crypto";
 import React, { useEffect, useState } from "react";
 import { Controller, useForm } from "react-hook-form";
-import { ScrollView, Text, View } from "react-native";
+import {
+  Pressable,
+  ScrollView,
+  Text,
+  useWindowDimensions,
+  View,
+} from "react-native";
 import * as z from "zod";
 
 import { uploadArquivo } from "@/hooks/uploadVideo";
@@ -358,6 +364,12 @@ export default function LizardForm({
   onClose,
 }: AddLizards) {
   const [tab, setTab] = useState<Tab>("geral");
+  // altura fixa: a janela não muda de tamanho ao trocar de aba,
+  // e no celular o formulário usa quase a tela toda
+  const { height: alturaTela, width: larguraTela } = useWindowDimensions();
+  const alturaDialogo = Math.min(alturaTela * 0.9, 760);
+  // largura fixa também: sem isso a janela encolhe em abas com pouco conteúdo
+  const larguraDialogo = Math.min(larguraTela - 24, 520);
   const [error, setError] = useState("");
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [internalOpen, setInternalOpen] = useState(false);
@@ -646,13 +658,13 @@ export default function LizardForm({
     },
     {
       id: "temp",
-      label: "Temperaturas",
+      label: "Temp.",
       icon: <Thermometer size={16} />,
       errors: countErrors(TAB_FIELDS.temp),
     },
     {
       id: "morfo",
-      label: "Morfometria",
+      label: "Medidas",
       icon: <Ruler size={16} />,
       errors: countErrors(TAB_FIELDS.morfo),
     },
@@ -684,8 +696,8 @@ export default function LizardForm({
           control={form.control}
           name={name}
           render={({ field }) => (
-            <View className="space-y-1">
-              <Label nativeID={name}>
+            <View className="gap-1">
+              <Label nativeID={name} className="min-h-10 leading-tight">
                 {label} {unit ? `(${unit})` : ""}
               </Label>
               <Input
@@ -816,52 +828,60 @@ export default function LizardForm({
         if (!isSubmitting) setOpen(value);
       }}
     >
-      <DialogContent className="sm:max-w-[520px]">
+      <DialogContent
+        className="sm:max-w-[520px] gap-3 p-4 sm:p-6"
+        style={{ height: alturaDialogo, width: larguraDialogo }}
+      >
         <DialogHeader>
           <DialogTitle>
             {notes ? "Editar registro" : "Novo registro"}
           </DialogTitle>
-          <DialogDescription>
+          {/* no celular, o espaço vai para o formulário */}
+          <DialogDescription className="hidden sm:flex">
             {notes
               ? "Atualize os dados dessa observação"
               : "Cadastre uma nova observação de campo"}
           </DialogDescription>
         </DialogHeader>
 
-        <View className="flex flex-row items-center gap-1 rounded-lg bg-muted p-1 flex-wrap">
+        {/* 5 abas numa linha só: ícone em cima, nome curto embaixo */}
+        <View className="flex-row rounded-lg bg-muted p-1">
           {tabs.map((t) => (
-            <Button
+            <Pressable
               key={t.id}
-              variant="ghost"
               onPress={() => setTab(t.id)}
-              className={`relative flex flex-row items-center gap-2 rounded-md px-3 py-2 ${
-                tab === t.id ? "bg-background" : ""
+              accessibilityRole="tab"
+              accessibilityState={{ selected: tab === t.id }}
+              className={`relative flex-1 items-center gap-1 rounded-md py-2 ${
+                tab === t.id ? "bg-background shadow-sm" : ""
               }`}
             >
               {t.icon}
               <Text
-                className={
+                numberOfLines={1}
+                className={`text-[11px] ${
                   tab === t.id
-                    ? "text-foreground font-medium"
+                    ? "text-foreground font-semibold"
                     : "text-muted-foreground"
-                }
+                }`}
               >
                 {t.label}
               </Text>
               {t.errors > 0 && (
-                <View className="absolute -top-1.5 -right-1 bg-red-600 rounded-full h-4 w-4 items-center justify-center">
+                <View className="absolute top-0.5 right-1 bg-red-600 rounded-full h-4 w-4 items-center justify-center">
                   <Text className="text-white text-[9px] font-bold">
                     {t.errors}
                   </Text>
                 </View>
               )}
-            </Button>
+            </Pressable>
           ))}
         </View>
 
         <ScrollView
-          className="max-h-[400px]"
-          contentContainerClassName="py-4 gap-4"
+          className="flex-1 -mx-1 px-1"
+          contentContainerClassName="py-2 gap-4"
+          keyboardShouldPersistTaps="handled"
           showsVerticalScrollIndicator={false}
         >
           {error ? (
@@ -876,7 +896,7 @@ export default function LizardForm({
                 "grupo",
                 "Grupo",
                 [...GRUPOS],
-                "Serpentes, lagartos, anfíbios ou jacarés",
+                "Escolha o grupo",
                 trocarGrupo,
               )}
               {renderTextField(
@@ -1081,18 +1101,19 @@ export default function LizardForm({
           )}
         </ScrollView>
 
-        <DialogFooter>
+        <DialogFooter className="flex-row gap-2">
           <Button
             variant="outline"
             onPress={handleClose}
             disabled={isSubmitting}
+            className="flex-1 sm:flex-none"
           >
             <Text>Cancelar</Text>
           </Button>
           <Button
             disabled={isSubmitting}
             onPress={handleSubmitWithTabSwitch}
-            className="bg-[#9acd32]"
+            className="flex-1 sm:flex-none bg-[#9acd32]"
             variant={"secondary"}
           >
             <Text>

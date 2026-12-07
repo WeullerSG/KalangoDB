@@ -141,26 +141,21 @@ export default function ObservationsPage({
         </View>
       </View>
 
-      <ScrollView
-        horizontal
-        className="mt-3 flex-grow-0"
-        contentContainerClassName="px-4 gap-2"
-        showsHorizontalScrollIndicator={false}
-      >
+      <View className="mt-3 px-4 flex-row flex-wrap gap-1.5">
         {[{ value: "", label: "Todos" }, ...GRUPOS].map((g) => {
           const ativo = grupoFiltro === g.value;
           return (
             <Pressable
               key={g.value || "todos"}
               onPress={() => setGrupoFiltro(g.value)}
-              className={`rounded-full px-4 py-1.5 border ${
+              className={`rounded-full px-3 py-1.5 border ${
                 ativo
                   ? "bg-[#365946] border-[#365946]"
                   : "bg-white border-[#e8e4d8]"
               }`}
             >
               <Text
-                className={`text-sm font-medium ${
+                className={`text-[13px] font-medium ${
                   ativo ? "text-white" : "text-[#365946]"
                 }`}
               >
@@ -169,7 +164,7 @@ export default function ObservationsPage({
             </Pressable>
           );
         })}
-      </ScrollView>
+      </View>
 
       <ScrollView
         className="flex-1 mt-4"
