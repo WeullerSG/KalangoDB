@@ -1,5 +1,6 @@
-import { v } from "convex/values";
+import { ConvexError, v } from "convex/values";
 import { mutation } from "../../_generated/server";
+import { camposPlanilha } from "./schema";
 import {
   exigirCalangoDoUsuario,
   exigirUsuario,
@@ -11,9 +12,34 @@ import {
 const textoOuNull = v.optional(v.union(v.string(), v.null()));
 const numeroOuNull = v.optional(v.union(v.number(), v.null()));
 
+// mesmos campos da planilha (schema.ts), aceitando null no update
+const camposPlanilhaOuNull = {
+  grupo: textoOuNull,
+  especie: textoOuNull,
+  estadio: textoOuNull,
+  estadoGeral: textoOuNull,
+  substrato: textoOuNull,
+  atividade: textoOuNull,
+  comportamento: textoOuNull,
+  presencaLua: textoOuNull,
+  clima: textoOuNull,
+  metodoAmostragem: textoOuNull,
+  canto: textoOuNull,
+  observacoes: textoOuNull,
+
+  altitude: numeroOuNull,
+  distanciaSolo: numeroOuNull,
+  comprimentoTotal: numeroOuNull,
+  comprimentoTibia: numeroOuNull,
+  distanciaOlhos: numeroOuNull,
+  distanciaFocinhoOlho: numeroOuNull,
+  circunferenciaCauda: numeroOuNull,
+} satisfies Record<keyof typeof camposPlanilha, unknown>;
+
 export const create = mutation({
   args: {
     clientId: v.string(), // UUID = idempotência
+    ...camposPlanilha,
     nome: v.string(),
     notedAt: v.number(),
     dataSoltura: v.optional(v.number()),
@@ -59,56 +85,16 @@ export const create = mutation({
   handler: async (ctx, args) => {
     const clientId = await exigirUsuario(ctx);
     validarCalango(args);
-    return await ctx.db.insert("observations", {
-      clientId,
-      nome: args.nome, // "Priscilla"
-      notedAt: args.notedAt,
-      dataSoltura: args.dataSoltura,
-
-      // localização
-      endereco: args.endereco,
-      cep: args.cep,
-      lat: args.lat,
-      lng: args.lng,
-
-      // condições
-      exposicaoSol: args.exposicaoSol, // "sol" | "sombra"
-      sexo: args.sexo, // "femea" | "macho"
-      microhabitat: args.microhabitat,
-
-      // temperaturas do momento (°C)
-      tb: args.tb, // temperatura basal
-      tSubstrato: args.tSubstrato,
-      tAr: args.tAr,
-
-      // limites térmicos do indivíduo (°C)
-      ctMin: args.ctMin,
-      ctMax: args.ctMax,
-      tPref: args.tPref, // temperatura preferencial
-
-      // morfometria (mm)
-      crc: args.crc,
-      larguraCorpo: args.larguraCorpo,
-      alturaCorpo: args.alturaCorpo,
-      comprimentoCauda: args.comprimentoCauda,
-      comprimentoCabeca: args.comprimentoCabeca,
-      alturaCabeca: args.alturaCabeca,
-      larguraCabeca: args.larguraCabeca,
-      pataDiantDir: args.pataDiantDir,
-      pataDiantEsq: args.pataDiantEsq,
-      pataTrasDir: args.pataTrasDir,
-      pataTrasEsq: args.pataTrasEsq,
-
-      // mídia (como já montamos antes)
-      mediaId: args.mediaId,
-      mediaType: args.mediaType,
-    });
+    // clientId do args é só o UUID de idempotência; o dono é o usuário logado
+    const { clientId: _uuid, ...dados } = args;
+    return await ctx.db.insert("observations", { ...dados, clientId });
   },
 });
 
 export const update = mutation({
   args: {
     id: v.id("observations"),
+    ...camposPlanilhaOuNull,
 
     nome: v.string(),
     notedAt: v.number(),
@@ -154,5 +140,34 @@ export const update = mutation({
     await ctx.db.patch(id, nullParaUndefined(dados));
 
     return id;
+  },
+});
+
+// guarda a foto principal ou o canto gravado depois do upload pro R2
+export const attachMediaToObservation = mutation({
+  args: {
+    id: v.id("observations"),
+    tipo: v.union(v.literal("foto"), v.literal("canto")),
+    key: v.string(),
+  },
+  handler: async (ctx, args) => {
+    const userId = await exigirUsuario(ctx);
+    await exigirCalangoDoUsuario(ctx, args.id, userId);
+
+    const pasta = args.tipo === "foto" ? "fotos/" : "cantos/";
+    if (!args.key.startsWith(pasta)) throw new ConvexError("Arquivo inválido");
+
+    const publicUrl = process.env.R2_PUBLIC_URL;
+    if (!publicUrl) {
+      throw new Error("R2_PUBLIC_URL não configurada no Convex");
+    }
+    const url = `${publicUrl}/${args.key}`;
+    await ctx.db.patch(
+      args.id,
+      args.tipo === "foto"
+        ? { fotoKey: args.key, fotoUrl: url }
+        : { cantoKey: args.key, cantoUrl: url },
+    );
+    return args.id;
   },
 });

@@ -23,6 +23,7 @@ import { Controller, useForm } from "react-hook-form";
 import { ScrollView, Text, View } from "react-native";
 import * as z from "zod";
 
+import { uploadArquivo } from "@/hooks/uploadVideo";
 import {
   decimalString,
   formatDataBR,
@@ -35,18 +36,36 @@ import {
   toNumber,
   undefinedParaNull,
 } from "@/lib/parse";
-import { useMutation } from "convex/react";
-import { MapPin, PawPrint, Ruler, Thermometer } from "lucide-react-native";
+import { useAction, useMutation } from "convex/react";
+import {
+  Camera,
+  MapPin,
+  PawPrint,
+  Ruler,
+  Thermometer,
+} from "lucide-react-native";
 import { api } from "../../../../convex/_generated/api";
-import { Doc } from "../../../../convex/_generated/dataModel";
+import { Doc, Id } from "../../../../convex/_generated/dataModel";
+import {
+  campoVisivel,
+  GRUPOS,
+  grupoDe,
+  OPCOES,
+  SEXOS,
+  SUBSTRATOS,
+} from "../../../../convex/model/especies";
 import {
   capturaValida,
   LIMITES_CALANGO,
   solturaValida,
 } from "../../../../convex/model/limits";
+import { ArquivoPendente, CantoField, FotoField } from "./MediaFields";
 
-// onde o calango foi pego; o valor salvo já é o texto que vai pro CSV
-export const microhabitatOptions = [
+type Opcao = { value: string; label: string };
+const OUTRO = "outro";
+
+// onde o calango foi pego (só lagartos); o valor salvo já é o texto que vai pro CSV
+const microhabitatOptions: Opcao[] = [
   { value: "chão", label: "Chão" },
   { value: "parede", label: "Parede" },
   { value: "muro", label: "Muro" },
@@ -57,31 +76,48 @@ export const microhabitatOptions = [
   { value: "folhiço", label: "Folhiço" },
   { value: "calçada", label: "Calçada" },
 ];
-const MICROHABITAT_OUTRO = "outro";
-const microhabitatSelectOptions = [
-  ...microhabitatOptions,
-  { value: MICROHABITAT_OUTRO, label: "Outro" },
+
+const substratoOptions: Opcao[] = SUBSTRATOS.map((s) => ({
+  value: s,
+  label: s,
+}));
+
+const comOutro = (options: Opcao[]) => [
+  ...options,
+  { value: OUTRO, label: "Outro" },
 ];
 
 // valor salvo -> estado do formulário (select + texto livre)
-function splitMicrohabitat(saved?: string) {
-  if (!saved) return { microhabitat: "", microhabitatOutro: "" };
-  if (microhabitatOptions.some((o) => o.value === saved)) {
-    return { microhabitat: saved, microhabitatOutro: "" };
-  }
-  return { microhabitat: MICROHABITAT_OUTRO, microhabitatOutro: saved };
+function splitOutro(options: Opcao[], saved?: string) {
+  if (!saved) return { select: "", outro: "" };
+  if (options.some((o) => o.value === saved)) return { select: saved, outro: "" };
+  return { select: OUTRO, outro: saved };
 }
 
 // estado do formulário -> valor salvo
-function joinMicrohabitat(select?: string, outro?: string) {
+function joinOutro(select?: string, outro?: string) {
   if (!select) return undefined;
-  if (select === MICROHABITAT_OUTRO) return outro?.trim() || undefined;
+  if (select === OUTRO) return outro?.trim() || undefined;
   return select;
 }
 
-const lizardSchema = z
+const opcoesDe = (lista: readonly string[]): Opcao[] =>
+  lista.map((v) => ({ value: v, label: v }));
+
+const exposicaoOptions: Opcao[] = [
+  { value: "sol", label: "Sol" },
+  { value: "sombra", label: "Sombra" },
+];
+
+const decimal = (campo: keyof typeof LIMITES_CALANGO) =>
+  decimalString(LIMITES_CALANGO[campo]);
+const texto = z.string().optional();
+
+const registroSchema = z
   .object({
-    nome: z.string().trim().min(1, "Nome é obrigatório"),
+    grupo: z.string().min(1, "Escolha o grupo"),
+    nome: z.string().trim().min(1, "O número de registro é obrigatório"),
+    especie: texto,
     notedAt: z
       .string()
       .min(1, "Data é obrigatória")
@@ -106,41 +142,64 @@ const lizardSchema = z
         message: "Use uma data válida no formato DD/MM/AAAA",
       }),
 
-    endereco: z.string().optional(),
-    cep: z.string().optional(),
-    lat: decimalString(LIMITES_CALANGO.lat),
-    lng: decimalString(LIMITES_CALANGO.lng),
+    estadio: texto,
+    sexo: texto,
+    estadoGeral: texto,
+    atividade: texto,
+    comportamento: texto,
+    presencaLua: texto,
+    clima: texto,
+    metodoAmostragem: texto,
+    canto: texto,
+    observacoes: texto,
 
-    exposicaoSol: z.string().optional(),
-    sexo: z.string().optional(),
-    microhabitat: z.string().optional(),
-    microhabitatOutro: z.string().optional(),
+    endereco: texto,
+    cep: texto,
+    lat: decimal("lat"),
+    lng: decimal("lng"),
+    altitude: decimal("altitude"),
+    substrato: texto,
+    substratoOutro: texto,
+    distanciaSolo: decimal("distanciaSolo"),
 
-    tb: decimalString(LIMITES_CALANGO.tb),
-    tSubstrato: decimalString(LIMITES_CALANGO.tSubstrato),
-    tAr: decimalString(LIMITES_CALANGO.tAr),
+    exposicaoSol: texto,
+    microhabitat: texto,
+    microhabitatOutro: texto,
 
-    ctMin: decimalString(LIMITES_CALANGO.ctMin),
-    ctMax: decimalString(LIMITES_CALANGO.ctMax),
-    tPref: decimalString(LIMITES_CALANGO.tPref),
+    tb: decimal("tb"),
+    tSubstrato: decimal("tSubstrato"),
+    tAr: decimal("tAr"),
 
-    crc: decimalString(LIMITES_CALANGO.crc),
-    larguraCorpo: decimalString(LIMITES_CALANGO.larguraCorpo),
-    alturaCorpo: decimalString(LIMITES_CALANGO.alturaCorpo),
-    comprimentoCauda: decimalString(LIMITES_CALANGO.comprimentoCauda),
-    comprimentoCabeca: decimalString(LIMITES_CALANGO.comprimentoCabeca),
-    alturaCabeca: decimalString(LIMITES_CALANGO.alturaCabeca),
-    larguraCabeca: decimalString(LIMITES_CALANGO.larguraCabeca),
-    pataDiantDir: decimalString(LIMITES_CALANGO.pataDiantDir),
-    pataDiantEsq: decimalString(LIMITES_CALANGO.pataDiantEsq),
-    pataTrasDir: decimalString(LIMITES_CALANGO.pataTrasDir),
-    pataTrasEsq: decimalString(LIMITES_CALANGO.pataTrasEsq),
+    ctMin: decimal("ctMin"),
+    ctMax: decimal("ctMax"),
+    tPref: decimal("tPref"),
+
+    comprimentoTotal: decimal("comprimentoTotal"),
+    comprimentoTibia: decimal("comprimentoTibia"),
+    distanciaOlhos: decimal("distanciaOlhos"),
+    distanciaFocinhoOlho: decimal("distanciaFocinhoOlho"),
+    circunferenciaCauda: decimal("circunferenciaCauda"),
+
+    crc: decimal("crc"),
+    larguraCorpo: decimal("larguraCorpo"),
+    alturaCorpo: decimal("alturaCorpo"),
+    comprimentoCauda: decimal("comprimentoCauda"),
+    comprimentoCabeca: decimal("comprimentoCabeca"),
+    alturaCabeca: decimal("alturaCabeca"),
+    larguraCabeca: decimal("larguraCabeca"),
+    pataDiantDir: decimal("pataDiantDir"),
+    pataDiantEsq: decimal("pataDiantEsq"),
+    pataTrasDir: decimal("pataTrasDir"),
+    pataTrasEsq: decimal("pataTrasEsq"),
   })
   .refine(
-    (d) =>
-      d.microhabitat !== MICROHABITAT_OUTRO || !!d.microhabitatOutro?.trim(),
+    (d) => d.microhabitat !== OUTRO || !!d.microhabitatOutro?.trim(),
     { message: "Descreva onde foi pego", path: ["microhabitatOutro"] },
   )
+  .refine((d) => d.substrato !== OUTRO || !!d.substratoOutro?.trim(), {
+    message: "Descreva o substrato",
+    path: ["substratoOutro"],
+  })
   .refine(
     (d) => {
       const captura = parseDataHoraBR(d.notedAt);
@@ -162,8 +221,12 @@ const lizardSchema = z
     { message: "CTMax não pode ser menor que Tc mín", path: ["ctMax"] },
   );
 
-type LizardFormData = z.infer<typeof lizardSchema>;
-type Tab = "geral" | "local" | "temp" | "morfo";
+type RegistroFormData = z.infer<typeof registroSchema>;
+type CampoForm = keyof RegistroFormData;
+type Tab = "geral" | "local" | "temp" | "morfo" | "midia";
+
+// "microhabitatOutro" segue a visibilidade de "microhabitat"
+const campoBase = (campo: string) => campo.replace(/Outro$/, "");
 
 interface AddLizards {
   notes?: Doc<"observations">;
@@ -172,24 +235,54 @@ interface AddLizards {
   onClose?: () => void;
 }
 
-function getDefaultValues(notes?: Doc<"observations">): LizardFormData {
+function getDefaultValues(notes?: Doc<"observations">): RegistroFormData {
+  const microhabitat = splitOutro(microhabitatOptions, notes?.microhabitat);
+  const substrato = splitOutro(substratoOptions, notes?.substrato);
   return {
+    // registro novo começa sem grupo; os antigos eram todos de lagartos
+    grupo: notes ? grupoDe(notes) : "",
     nome: notes?.nome ?? "",
+    especie: notes?.especie ?? "",
     notedAt: formatDataHoraBR(notes ? notes.notedAt : Date.now()),
     dataSoltura: formatDataBR(notes?.dataSoltura),
+
+    estadio: notes?.estadio ?? "",
+    sexo: notes?.sexo ?? "",
+    estadoGeral: notes?.estadoGeral ?? "",
+    atividade: notes?.atividade ?? "",
+    comportamento: notes?.comportamento ?? "",
+    presencaLua: notes?.presencaLua ?? "",
+    clima: notes?.clima ?? "",
+    metodoAmostragem: notes?.metodoAmostragem ?? "",
+    canto: notes?.canto ?? "",
+    observacoes: notes?.observacoes ?? "",
+
     endereco: notes?.endereco ?? "",
     cep: notes?.cep ?? "",
     lat: toDisplay(notes?.lat),
     lng: toDisplay(notes?.lng),
+    altitude: toDisplay(notes?.altitude),
+    substrato: substrato.select,
+    substratoOutro: substrato.outro,
+    distanciaSolo: toDisplay(notes?.distanciaSolo),
+
     exposicaoSol: notes?.exposicaoSol ?? "",
-    sexo: notes?.sexo ?? "",
-    ...splitMicrohabitat(notes?.microhabitat),
+    microhabitat: microhabitat.select,
+    microhabitatOutro: microhabitat.outro,
+
     tb: toDisplay(notes?.tb),
     tSubstrato: toDisplay(notes?.tSubstrato),
     tAr: toDisplay(notes?.tAr),
     ctMin: toDisplay(notes?.ctMin),
     ctMax: toDisplay(notes?.ctMax),
     tPref: toDisplay(notes?.tPref),
+
+    comprimentoTotal: toDisplay(notes?.comprimentoTotal),
+    comprimentoTibia: toDisplay(notes?.comprimentoTibia),
+    distanciaOlhos: toDisplay(notes?.distanciaOlhos),
+    distanciaFocinhoOlho: toDisplay(notes?.distanciaFocinhoOlho),
+    circunferenciaCauda: toDisplay(notes?.circunferenciaCauda),
+
     crc: toDisplay(notes?.crc),
     larguraCorpo: toDisplay(notes?.larguraCorpo),
     alturaCorpo: toDisplay(notes?.alturaCorpo),
@@ -204,22 +297,59 @@ function getDefaultValues(notes?: Doc<"observations">): LizardFormData {
   };
 }
 
-const exposicaoOptions = [
-  { value: "sol", label: "Sol" },
-  { value: "sombra", label: "Sombra" },
-];
+const TAB_FIELDS: Record<Exclude<Tab, "midia">, readonly CampoForm[]> = {
+  geral: [
+    "grupo",
+    "nome",
+    "especie",
+    "notedAt",
+    "dataSoltura",
+    "estadio",
+    "sexo",
+    "estadoGeral",
+    "atividade",
+    "comportamento",
+    "presencaLua",
+    "clima",
+    "metodoAmostragem",
+    "exposicaoSol",
+    "microhabitat",
+    "microhabitatOutro",
+    "canto",
+    "observacoes",
+  ],
+  local: [
+    "endereco",
+    "cep",
+    "lat",
+    "lng",
+    "altitude",
+    "substrato",
+    "substratoOutro",
+    "distanciaSolo",
+  ],
+  temp: ["tAr", "tSubstrato", "tb", "ctMin", "ctMax", "tPref"],
+  morfo: [
+    "comprimentoTotal",
+    "comprimentoCauda",
+    "comprimentoTibia",
+    "comprimentoCabeca",
+    "larguraCabeca",
+    "distanciaOlhos",
+    "distanciaFocinhoOlho",
+    "circunferenciaCauda",
+    "crc",
+    "larguraCorpo",
+    "alturaCorpo",
+    "alturaCabeca",
+    "pataDiantDir",
+    "pataDiantEsq",
+    "pataTrasDir",
+    "pataTrasEsq",
+  ],
+};
 
-const sexoOptions = [
-  { value: "femea", label: "Fêmea" },
-  { value: "macho", label: "Macho" },
-];
-
-function findOption(
-  options: { value: string; label: string }[],
-  value?: string,
-) {
-  return options.find((o) => o.value === value);
-}
+const TODOS_OS_CAMPOS = Object.values(TAB_FIELDS).flat();
 
 export default function LizardForm({
   notes,
@@ -232,6 +362,16 @@ export default function LizardForm({
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [internalOpen, setInternalOpen] = useState(false);
 
+  // foto e canto escolhidos, enviados depois de salvar o registro
+  const [fotoPendente, setFotoPendente] = useState<ArquivoPendente | null>(
+    null,
+  );
+  const [cantoPendente, setCantoPendente] = useState<ArquivoPendente | null>(
+    null,
+  );
+  // registro já criado cujo upload falhou: tentar de novo não cria outro
+  const [createdId, setCreatedId] = useState<Id<"observations"> | null>(null);
+
   const isControlled = externalOpen !== undefined;
   const open = isControlled ? externalOpen : internalOpen;
   const setOpen = isControlled
@@ -240,11 +380,21 @@ export default function LizardForm({
 
   const createObservation = useMutation(api.observations.create);
   const updateObservation = useMutation(api.observations.update);
+  const attachMedia = useMutation(api.observations.attachMediaToObservation);
+  const generateUploadUrl = useAction(api.runs.generateUploadUrl);
 
-  const form = useForm<LizardFormData>({
-    resolver: zodResolver(lizardSchema),
+  const form = useForm<RegistroFormData>({
+    resolver: zodResolver(registroSchema),
     defaultValues: getDefaultValues(notes),
   });
+
+  const [dados, setDados] = useState<{
+    endereco?: string;
+    altitude?: number | null;
+    lat?: number;
+  }>({});
+  const [isLocating, setIsLocating] = useState(false);
+  const [locError, setLocError] = useState("");
 
   // ao abrir, parte sempre dos dados atuais (notes?._id: não apaga o que está
   // sendo digitado quando a lista atualiza com o formulário aberto)
@@ -255,110 +405,153 @@ export default function LizardForm({
     setError("");
     setDados({});
     setLocError("");
+    setFotoPendente(null);
+    setCantoPendente(null);
+    setCreatedId(null);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open, notes?._id]);
 
+  const grupo = form.watch("grupo");
   const microhabitatSelecionado = form.watch("microhabitat");
+  const substratoSelecionado = form.watch("substrato");
+  const visivel = (campo: string) => campoVisivel(campoBase(campo), grupo);
 
-  const geralFields = [
-    "nome",
-    "notedAt",
-    "dataSoltura",
-    "microhabitat",
-    "microhabitatOutro",
-  ] as const;
-  const localFields = [
-    "endereco",
-    "cep",
-    "lat",
-    "lng",
-    "exposicaoSol",
-    "sexo",
-  ] as const;
-  const tempFields = [
-    "tb",
-    "tSubstrato",
-    "tAr",
-    "ctMin",
-    "ctMax",
-    "tPref",
-  ] as const;
-  const morfoFields = [
-    "crc",
-    "larguraCorpo",
-    "alturaCorpo",
-    "comprimentoCauda",
-    "comprimentoCabeca",
-    "alturaCabeca",
-    "larguraCabeca",
-    "pataDiantDir",
-    "pataDiantEsq",
-    "pataTrasDir",
-    "pataTrasEsq",
-  ] as const;
+  // trocar de grupo limpa o que não vale para o novo grupo,
+  // para não salvar nem validar campo escondido
+  const trocarGrupo = (novo: string) => {
+    form.setValue("grupo", novo, { shouldValidate: true });
+    for (const campo of TODOS_OS_CAMPOS) {
+      if (!campoVisivel(campoBase(campo), novo)) {
+        form.setValue(campo, "");
+        form.clearErrors(campo);
+      }
+    }
+    if (!campoVisivel("cantoGravado", novo)) setCantoPendente(null);
+  };
 
   const countErrors = (fields: readonly string[]) =>
     fields.filter((f) => (form.formState.errors as Record<string, unknown>)[f])
       .length;
-
-  const geralErrors = countErrors(geralFields);
-  const localErrors = countErrors(localFields);
-  const tempErrors = countErrors(tempFields);
-  const morfoErrors = countErrors(morfoFields);
 
   const handleClose = () => {
     setOpen(false);
     onClose?.();
   };
 
-  const handleSubmit = async (values: LizardFormData) => {
+  const handleSubmit = async (values: RegistroFormData) => {
     setIsSubmitting(true);
     setError("");
 
-    try {
-      const dados = {
-        nome: values.nome,
-        notedAt: parseDataHoraBR(values.notedAt)!,
-        dataSoltura: parseDataBR(values.dataSoltura),
+    // campo que não vale para o grupo não é salvo (e é apagado ao editar)
+    const se = <T,>(campo: string, valor: T) =>
+      visivel(campo) ? valor : undefined;
+    const textoLimpo = (v?: string) => v?.trim() || undefined;
 
-        endereco: values.endereco || undefined,
-        cep: values.cep || undefined,
+    try {
+      const dadosRegistro = {
+        grupo: values.grupo,
+        nome: values.nome,
+        especie: textoLimpo(values.especie),
+        notedAt: parseDataHoraBR(values.notedAt)!,
+        dataSoltura: se("dataSoltura", parseDataBR(values.dataSoltura)),
+
+        estadio: values.estadio || undefined,
+        sexo: values.sexo || undefined,
+        estadoGeral: values.estadoGeral || undefined,
+        atividade: values.atividade || undefined,
+        comportamento: values.comportamento || undefined,
+        presencaLua: values.presencaLua || undefined,
+        clima: values.clima || undefined,
+        metodoAmostragem: values.metodoAmostragem || undefined,
+        canto: se("canto", textoLimpo(values.canto)),
+        observacoes: textoLimpo(values.observacoes),
+
+        endereco: textoLimpo(values.endereco),
+        cep: textoLimpo(values.cep),
         lat: toNumber(values.lat),
         lng: toNumber(values.lng),
+        altitude: toNumber(values.altitude),
+        substrato: joinOutro(values.substrato, values.substratoOutro),
+        distanciaSolo: toNumber(values.distanciaSolo),
 
-        exposicaoSol: values.exposicaoSol || undefined,
-        sexo: values.sexo || undefined,
-        microhabitat: joinMicrohabitat(
-          values.microhabitat,
-          values.microhabitatOutro,
+        exposicaoSol: se("exposicaoSol", values.exposicaoSol || undefined),
+        microhabitat: se(
+          "microhabitat",
+          joinOutro(values.microhabitat, values.microhabitatOutro),
         ),
 
-        tb: toNumber(values.tb),
-        tSubstrato: toNumber(values.tSubstrato),
         tAr: toNumber(values.tAr),
+        tSubstrato: toNumber(values.tSubstrato),
+        tb: se("tb", toNumber(values.tb)),
+        ctMin: se("ctMin", toNumber(values.ctMin)),
+        ctMax: se("ctMax", toNumber(values.ctMax)),
+        tPref: se("tPref", toNumber(values.tPref)),
 
-        ctMin: toNumber(values.ctMin),
-        ctMax: toNumber(values.ctMax),
-        tPref: toNumber(values.tPref),
-
-        crc: toNumber(values.crc),
-        larguraCorpo: toNumber(values.larguraCorpo),
-        alturaCorpo: toNumber(values.alturaCorpo),
-        comprimentoCauda: toNumber(values.comprimentoCauda),
+        comprimentoTotal: toNumber(values.comprimentoTotal),
+        comprimentoCauda: se(
+          "comprimentoCauda",
+          toNumber(values.comprimentoCauda),
+        ),
+        comprimentoTibia: se(
+          "comprimentoTibia",
+          toNumber(values.comprimentoTibia),
+        ),
         comprimentoCabeca: toNumber(values.comprimentoCabeca),
-        alturaCabeca: toNumber(values.alturaCabeca),
-        larguraCabeca: toNumber(values.larguraCabeca),
-        pataDiantDir: toNumber(values.pataDiantDir),
-        pataDiantEsq: toNumber(values.pataDiantEsq),
-        pataTrasDir: toNumber(values.pataTrasDir),
-        pataTrasEsq: toNumber(values.pataTrasEsq),
+        larguraCabeca: se("larguraCabeca", toNumber(values.larguraCabeca)),
+        distanciaOlhos: se("distanciaOlhos", toNumber(values.distanciaOlhos)),
+        distanciaFocinhoOlho: se(
+          "distanciaFocinhoOlho",
+          toNumber(values.distanciaFocinhoOlho),
+        ),
+        circunferenciaCauda: se(
+          "circunferenciaCauda",
+          toNumber(values.circunferenciaCauda),
+        ),
+
+        crc: se("crc", toNumber(values.crc)),
+        larguraCorpo: se("larguraCorpo", toNumber(values.larguraCorpo)),
+        alturaCorpo: se("alturaCorpo", toNumber(values.alturaCorpo)),
+        alturaCabeca: se("alturaCabeca", toNumber(values.alturaCabeca)),
+        pataDiantDir: se("pataDiantDir", toNumber(values.pataDiantDir)),
+        pataDiantEsq: se("pataDiantEsq", toNumber(values.pataDiantEsq)),
+        pataTrasDir: se("pataTrasDir", toNumber(values.pataTrasDir)),
+        pataTrasEsq: se("pataTrasEsq", toNumber(values.pataTrasEsq)),
       };
 
-      if (notes) {
-        await updateObservation({ id: notes._id, ...undefinedParaNull(dados) });
+      let id = notes?._id ?? createdId;
+      if (id) {
+        await updateObservation({ id, ...undefinedParaNull(dadosRegistro) });
       } else {
-        await createObservation({ clientId: Crypto.randomUUID(), ...dados });
+        id = await createObservation({
+          clientId: Crypto.randomUUID(),
+          ...dadosRegistro,
+        });
+        setCreatedId(id);
       }
+
+      const uploads: [ArquivoPendente | null, "foto" | "canto"][] = [
+        [fotoPendente, "foto"],
+        [visivel("cantoGravado") ? cantoPendente : null, "canto"],
+      ];
+      for (const [arquivo, tipo] of uploads) {
+        if (!arquivo) continue;
+        try {
+          const key = await uploadArquivo(
+            arquivo,
+            tipo === "foto" ? "fotos" : "cantos",
+            generateUploadUrl,
+          );
+          await attachMedia({ id, tipo, key });
+          if (tipo === "foto") setFotoPendente(null);
+          else setCantoPendente(null);
+        } catch (err) {
+          setTab("midia");
+          throw new Error(
+            `O registro foi salvo, mas ${tipo === "foto" ? "a foto" : "o canto"} não foi enviado (${mensagemDeErro(err)}). Tente de novo.`,
+          );
+        }
+      }
+
       handleClose();
     } catch (err) {
       setError(mensagemDeErro(err));
@@ -366,39 +559,6 @@ export default function LizardForm({
       setIsSubmitting(false);
     }
   };
-
-  const [dados, setDados] = useState<{
-    endereco?: string;
-    cep?: string;
-    lat?: number;
-    lng?: number;
-  }>({});
-
-  const [isLocating, setIsLocating] = useState(false);
-  const [locError, setLocError] = useState("");
-
-  // async function handlePegarLocalizacao() {
-  //   setIsLocating(true);
-  //   setLocError("");
-  //   try {
-  //     const resultado = await GetLocalization();
-  //     setDados(resultado);
-
-  //     if (resultado.endereco) form.setValue("endereco", resultado.endereco);
-  //     if (resultado.cep) form.setValue("cep", resultado.cep);
-  //     if (resultado.lat !== undefined)
-  //       form.setValue("lat", toDisplay(resultado.lat));
-  //     if (resultado.lng !== undefined)
-  //       form.setValue("lng", toDisplay(resultado.lng));
-  //   } catch (e) {
-  //     setLocError(
-  //       "Não foi possível obter a localização. Preencha manualmente.",
-  //     );
-  //     console.error(e);
-  //   } finally {
-  //     setIsLocating(false);
-  //   }
-  // }
 
   async function handlePegarLocalizacaoWeb() {
     setIsLocating(true);
@@ -420,6 +580,11 @@ export default function LizardForm({
 
       const lat = position.coords.latitude;
       const lng = position.coords.longitude;
+      // nem todo aparelho informa altitude (computador quase nunca)
+      const altitude =
+        position.coords.altitude === null
+          ? null
+          : Math.round(position.coords.altitude);
 
       // reverse geocoding gratuito (Nominatim) pra puxar endereço/cep a partir do lat/lng
       let endereco: string | undefined;
@@ -435,9 +600,10 @@ export default function LizardForm({
         console.warn("Reverse geocoding falhou:", geoErr);
       }
 
-      setDados({ lat, lng, endereco, cep });
+      setDados({ lat, endereco, altitude });
       form.setValue("lat", toDisplay(lat));
       form.setValue("lng", toDisplay(lng));
+      if (altitude !== null) form.setValue("altitude", toDisplay(altitude));
       if (endereco) form.setValue("endereco", endereco);
       if (cep) form.setValue("cep", cep);
     } catch (err) {
@@ -454,10 +620,9 @@ export default function LizardForm({
   const handleSubmitWithTabSwitch = form.handleSubmit(
     handleSubmit,
     (errors) => {
-      if (geralFields.some((f) => errors[f])) setTab("geral");
-      else if (localFields.some((f) => errors[f])) setTab("local");
-      else if (tempFields.some((f) => errors[f])) setTab("temp");
-      else if (morfoFields.some((f) => errors[f])) setTab("morfo");
+      const comErro = (Object.keys(TAB_FIELDS) as (keyof typeof TAB_FIELDS)[])
+        .find((t) => TAB_FIELDS[t].some((f) => errors[f]));
+      if (comErro) setTab(comErro);
     },
   );
 
@@ -471,66 +636,178 @@ export default function LizardForm({
       id: "geral",
       label: "Geral",
       icon: <PawPrint size={16} />,
-      errors: geralErrors,
+      errors: countErrors(TAB_FIELDS.geral),
     },
     {
       id: "local",
       label: "Local",
       icon: <MapPin size={16} />,
-      errors: localErrors,
+      errors: countErrors(TAB_FIELDS.local),
     },
     {
       id: "temp",
       label: "Temperaturas",
       icon: <Thermometer size={16} />,
-      errors: tempErrors,
+      errors: countErrors(TAB_FIELDS.temp),
     },
     {
       id: "morfo",
       label: "Morfometria",
       icon: <Ruler size={16} />,
-      errors: morfoErrors,
+      errors: countErrors(TAB_FIELDS.morfo),
+    },
+    {
+      id: "midia",
+      label: "Mídia",
+      icon: <Camera size={16} />,
+      errors: 0,
     },
   ];
 
+  const erroDe = (name: CampoForm) =>
+    (form.formState.errors as Record<string, { message?: string }>)[name]
+      ?.message;
+
+  const MensagemErro = ({ name }: { name: CampoForm }) =>
+    erroDe(name) ? (
+      <Text className="text-sm text-red-600">{erroDe(name)}</Text>
+    ) : null;
+
   const renderDecimalField = (
-    name: keyof LizardFormData,
+    name: CampoForm,
     label: string,
     unit?: string,
-  ) => (
-    <Controller
-      control={form.control}
-      name={name}
-      render={({ field }) => (
-        <View className="space-y-1">
-          <Label nativeID={name}>
-            {label} {unit ? `(${unit})` : ""}
-          </Label>
-          <Input
-            aria-labelledby={name}
-            // teclado decimal do iPhone não tem "-", necessário nas coordenadas
-            inputMode={name === "lat" || name === "lng" ? "text" : "decimal"}
-            placeholder="0,0"
-            value={field.value ?? ""}
-            onChangeText={field.onChange}
-            onBlur={field.onBlur}
-            editable={!isSubmitting}
-          />
-          {(form.formState.errors as Record<string, { message?: string }>)[
-            name
-          ] && (
-            <Text className="text-sm text-red-600">
-              {
-                (form.formState.errors as Record<string, { message?: string }>)[
-                  name
-                ]?.message
-              }
-            </Text>
+  ) =>
+    visivel(name) ? (
+      <View className="w-[47%]" key={name}>
+        <Controller
+          control={form.control}
+          name={name}
+          render={({ field }) => (
+            <View className="space-y-1">
+              <Label nativeID={name}>
+                {label} {unit ? `(${unit})` : ""}
+              </Label>
+              <Input
+                aria-labelledby={name}
+                // teclado decimal do iPhone não tem "-", necessário em coordenadas e altitude
+                inputMode={
+                  name === "lat" || name === "lng" || name === "altitude"
+                    ? "text"
+                    : "decimal"
+                }
+                placeholder="0,0"
+                value={field.value ?? ""}
+                onChangeText={field.onChange}
+                onBlur={field.onBlur}
+                editable={!isSubmitting}
+              />
+              <MensagemErro name={name} />
+            </View>
           )}
-        </View>
-      )}
-    />
-  );
+        />
+      </View>
+    ) : null;
+
+  const renderTextField = (
+    name: CampoForm,
+    label: string,
+    placeholder?: string,
+    multiline?: boolean,
+  ) =>
+    visivel(name) ? (
+      <Controller
+        key={name}
+        control={form.control}
+        name={name}
+        render={({ field }) => (
+          <View className="space-y-1">
+            <Label nativeID={name}>{label}</Label>
+            <Input
+              aria-labelledby={name}
+              placeholder={placeholder}
+              multiline={multiline}
+              numberOfLines={multiline ? 3 : undefined}
+              className={multiline ? "h-20 py-2" : undefined}
+              value={field.value ?? ""}
+              onChangeText={field.onChange}
+              onBlur={field.onBlur}
+              editable={!isSubmitting}
+            />
+            <MensagemErro name={name} />
+          </View>
+        )}
+      />
+    ) : null;
+
+  const renderSelectField = (
+    name: CampoForm,
+    label: string,
+    options: Opcao[],
+    placeholder = "Selecione",
+    onChange?: (valor: string) => void,
+  ) =>
+    visivel(name) ? (
+      <Controller
+        key={name}
+        control={form.control}
+        name={name}
+        render={({ field }) => (
+          <View className="space-y-1">
+            <Label>{label}</Label>
+            <Select
+              value={options.find((o) => o.value === field.value)}
+              onValueChange={(option) =>
+                onChange
+                  ? onChange(option?.value ?? "")
+                  : field.onChange(option?.value ?? "")
+              }
+            >
+              <SelectTrigger className="w-full">
+                <SelectValue placeholder={placeholder} />
+              </SelectTrigger>
+              <SelectContent>
+                {options.map((o) => (
+                  <SelectItem key={o.value} label={o.label} value={o.value}>
+                    {o.label}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+            <MensagemErro name={name} />
+          </View>
+        )}
+      />
+    ) : null;
+
+  const renderDataField = (
+    name: "notedAt" | "dataSoltura",
+    label: string,
+    placeholder: string,
+    maxLength: number,
+  ) =>
+    visivel(name) ? (
+      <Controller
+        control={form.control}
+        name={name}
+        render={({ field }) => (
+          <View className="space-y-1">
+            <Label nativeID={name}>{label}</Label>
+            <Input
+              aria-labelledby={name}
+              placeholder={placeholder}
+              inputMode="numeric"
+              maxLength={maxLength}
+              value={field.value ?? ""}
+              onChangeText={(t) => field.onChange(mascaraDataHora(t))}
+              onBlur={field.onBlur}
+              editable={!isSubmitting}
+            />
+            <MensagemErro name={name} />
+          </View>
+        )}
+      />
+    ) : null;
 
   return (
     <Dialog
@@ -541,7 +818,9 @@ export default function LizardForm({
     >
       <DialogContent className="sm:max-w-[520px]">
         <DialogHeader>
-          <DialogTitle>{notes ? "Editar calango" : "Novo calango"}</DialogTitle>
+          <DialogTitle>
+            {notes ? "Editar registro" : "Novo registro"}
+          </DialogTitle>
           <DialogDescription>
             {notes
               ? "Atualize os dados dessa observação"
@@ -593,218 +872,92 @@ export default function LizardForm({
 
           {tab === "geral" && (
             <View className="gap-4">
-              <Controller
-                control={form.control}
-                name="nome"
-                render={({ field }) => (
-                  <View className="space-y-1">
-                    <Label nativeID="nome">Nome / identificação</Label>
-                    <Input
-                      aria-labelledby="nome"
-                      placeholder="Priscilla"
-                      value={field.value}
-                      onChangeText={field.onChange}
-                      onBlur={field.onBlur}
-                      editable={!isSubmitting}
-                    />
-                    {form.formState.errors.nome && (
-                      <Text className="text-sm text-red-600">
-                        {form.formState.errors.nome.message}
-                      </Text>
-                    )}
-                  </View>
-                )}
-              />
-
-              <Controller
-                control={form.control}
-                name="notedAt"
-                render={({ field }) => (
-                  <View className="space-y-1">
-                    <Label nativeID="notedAt">Data e hora</Label>
-                    <Input
-                      aria-labelledby="notedAt"
-                      placeholder="DD/MM/AAAA HH:MM"
-                      inputMode="numeric"
-                      maxLength={16}
-                      value={field.value}
-                      onChangeText={(texto) =>
-                        field.onChange(mascaraDataHora(texto))
-                      }
-                      onBlur={field.onBlur}
-                      editable={!isSubmitting}
-                    />
-                    {form.formState.errors.notedAt && (
-                      <Text className="text-sm text-red-600">
-                        {form.formState.errors.notedAt.message}
-                      </Text>
-                    )}
-                  </View>
-                )}
-              />
-
-              <Controller
-                control={form.control}
-                name="dataSoltura"
-                render={({ field }) => (
-                  <View className="space-y-1">
-                    <Label nativeID="dataSoltura">Data de soltura</Label>
-                    <Input
-                      aria-labelledby="dataSoltura"
-                      placeholder="DD/MM/AAAA"
-                      inputMode="numeric"
-                      maxLength={10}
-                      value={field.value ?? ""}
-                      onChangeText={(texto) =>
-                        field.onChange(mascaraDataHora(texto))
-                      }
-                      onBlur={field.onBlur}
-                      editable={!isSubmitting}
-                    />
-                    {form.formState.errors.dataSoltura && (
-                      <Text className="text-sm text-red-600">
-                        {form.formState.errors.dataSoltura.message}
-                      </Text>
-                    )}
-                  </View>
-                )}
-              />
-              {/* <Controller
-                control={form.control}
-                name="notedAt"
-                render={({ field }) => (
-                  <View className="gap-1">
-                    <Label nativeID="notedAt">Data e hora</Label>
-                    <DateTimeField
-                      value={field.value}
-                      onChange={field.onChange}
-                      onBlur={field.onBlur}
-                      disabled={isSubmitting}
-                    />
-                    {form.formState.errors.notedAt && (
-                      <Text className="text-sm text-red-600">
-                        {form.formState.errors.notedAt.message}
-                      </Text>
-                    )}
-                  </View>
-                )}
-              /> */}
+              {renderSelectField(
+                "grupo",
+                "Grupo",
+                [...GRUPOS],
+                "Serpentes, lagartos, anfíbios ou jacarés",
+                trocarGrupo,
+              )}
+              {renderTextField(
+                "nome",
+                "Número de registro / coleta",
+                "Ex.: 0123 ou Priscilla",
+              )}
+              {renderTextField("especie", "Espécie", "Ex.: Tropidurus torquatus")}
+              {renderDataField("notedAt", "Data e hora", "DD/MM/AAAA HH:MM", 16)}
 
               <View className="flex flex-row gap-3">
-                <Controller
-                  control={form.control}
-                  name="exposicaoSol"
-                  render={({ field }) => (
-                    <View className="flex-1 space-y-1">
-                      <Label>Exposição ao sol</Label>
-                      <Select
-                        value={findOption(exposicaoOptions, field.value)}
-                        onValueChange={(option) =>
-                          field.onChange(option?.value)
-                        }
-                      >
-                        <SelectTrigger className="w-full">
-                          <SelectValue placeholder="Selecione" />
-                        </SelectTrigger>
-                        <SelectContent>
-                          {exposicaoOptions.map((o) => (
-                            <SelectItem
-                              key={o.value}
-                              label={o.label}
-                              value={o.value}
-                            >
-                              {o.label}
-                            </SelectItem>
-                          ))}
-                        </SelectContent>
-                      </Select>
-                    </View>
-                  )}
-                />
-                <Controller
-                  control={form.control}
-                  name="sexo"
-                  render={({ field }) => (
-                    <View className="flex-1 space-y-1">
-                      <Label>Sexo</Label>
-                      <Select
-                        value={findOption(sexoOptions, field.value)}
-                        onValueChange={(option) =>
-                          field.onChange(option?.value)
-                        }
-                      >
-                        <SelectTrigger className="w-full">
-                          <SelectValue placeholder="Selecione" />
-                        </SelectTrigger>
-                        <SelectContent>
-                          {sexoOptions.map((o) => (
-                            <SelectItem
-                              key={o.value}
-                              label={o.label}
-                              value={o.value}
-                            >
-                              {o.label}
-                            </SelectItem>
-                          ))}
-                        </SelectContent>
-                      </Select>
-                    </View>
-                  )}
-                />
+                <View className="flex-1">
+                  {renderSelectField("estadio", "Estádio", opcoesDe(OPCOES.estadio))}
+                </View>
+                <View className="flex-1">
+                  {renderSelectField("sexo", "Sexo", [...SEXOS])}
+                </View>
               </View>
 
-              <Controller
-                control={form.control}
-                name="microhabitat"
-                render={({ field }) => (
-                  <View className="space-y-1">
-                    <Label>Onde foi pego (microhabitat)</Label>
-                    <Select
-                      value={findOption(microhabitatSelectOptions, field.value)}
-                      onValueChange={(option) => field.onChange(option?.value)}
-                    >
-                      <SelectTrigger className="w-full">
-                        <SelectValue placeholder="Chão, parede, árvore..." />
-                      </SelectTrigger>
-                      <SelectContent>
-                        {microhabitatSelectOptions.map((o) => (
-                          <SelectItem
-                            key={o.value}
-                            label={o.label}
-                            value={o.value}
-                          >
-                            {o.label}
-                          </SelectItem>
-                        ))}
-                      </SelectContent>
-                    </Select>
-                  </View>
-                )}
-              />
+              {renderSelectField(
+                "estadoGeral",
+                "Estado geral",
+                opcoesDe(OPCOES.estadoGeral),
+              )}
+              {renderSelectField(
+                "atividade",
+                "Atividade",
+                opcoesDe(OPCOES.atividade),
+              )}
+              {renderSelectField(
+                "comportamento",
+                "Comportamento na manipulação",
+                opcoesDe(OPCOES.comportamento),
+              )}
 
-              {microhabitatSelecionado === MICROHABITAT_OUTRO && (
-                <Controller
-                  control={form.control}
-                  name="microhabitatOutro"
-                  render={({ field }) => (
-                    <View className="space-y-1">
-                      <Label nativeID="microhabitatOutro">Qual local?</Label>
-                      <Input
-                        aria-labelledby="microhabitatOutro"
-                        placeholder="Ex.: poste, cerca, telhado"
-                        value={field.value ?? ""}
-                        onChangeText={field.onChange}
-                        onBlur={field.onBlur}
-                        editable={!isSubmitting}
-                      />
-                      {form.formState.errors.microhabitatOutro && (
-                        <Text className="text-sm text-red-600">
-                          {form.formState.errors.microhabitatOutro.message}
-                        </Text>
-                      )}
-                    </View>
+              <View className="flex flex-row gap-3">
+                <View className="flex-1">
+                  {renderSelectField(
+                    "presencaLua",
+                    "Presença da lua",
+                    opcoesDe(OPCOES.presencaLua),
                   )}
-                />
+                </View>
+                <View className="flex-1">
+                  {renderSelectField("clima", "Clima", opcoesDe(OPCOES.clima))}
+                </View>
+              </View>
+
+              {renderSelectField(
+                "metodoAmostragem",
+                "Método de amostragem",
+                opcoesDe(OPCOES.metodoAmostragem),
+              )}
+
+              {renderTextField("canto", "Canto", "Descreva o canto")}
+
+              {/* campos que já existiam para os calangos */}
+              {renderDataField("dataSoltura", "Data de soltura", "DD/MM/AAAA", 10)}
+              {renderSelectField(
+                "exposicaoSol",
+                "Exposição ao sol",
+                exposicaoOptions,
+              )}
+              {renderSelectField(
+                "microhabitat",
+                "Onde foi pego (microhabitat)",
+                comOutro(microhabitatOptions),
+                "Chão, parede, árvore...",
+              )}
+              {microhabitatSelecionado === OUTRO &&
+                renderTextField(
+                  "microhabitatOutro",
+                  "Qual local?",
+                  "Ex.: poste, cerca, telhado",
+                )}
+
+              {renderTextField(
+                "observacoes",
+                "Observações",
+                "Anotações livres",
+                true,
               )}
             </View>
           )}
@@ -831,6 +984,12 @@ export default function LizardForm({
                     📍 Localização capturada
                     {dados.endereco ? `: ${dados.endereco}` : ""}
                   </Text>
+                  {dados.altitude === null ? (
+                    <Text className="text-sm text-amber-600">
+                      Este aparelho não informou a altitude. Preencha
+                      manualmente.
+                    </Text>
+                  ) : null}
                 </View>
               )}
 
@@ -838,127 +997,86 @@ export default function LizardForm({
                 <Text className="text-sm text-amber-600">{locError}</Text>
               ) : null}
 
-              <Controller
-                control={form.control}
-                name="endereco"
-                render={({ field }) => (
-                  <View className="space-y-1">
-                    <Label nativeID="endereco">Local</Label>
-                    <Input
-                      aria-labelledby="endereco"
-                      placeholder="Avenida Amazonas, 1720, Umuarama, Uberlândia MG"
-                      value={field.value ?? ""}
-                      onChangeText={field.onChange}
-                      onBlur={field.onBlur}
-                      editable={!isSubmitting}
-                    />
-                  </View>
-                )}
-              />
+              {renderTextField(
+                "endereco",
+                "Localidade",
+                "Avenida Amazonas, 1720, Umuarama, Uberlândia MG",
+              )}
+              {renderTextField("cep", "CEP", "38405-302")}
 
-              <Controller
-                control={form.control}
-                name="cep"
-                render={({ field }) => (
-                  <View className="space-y-1">
-                    <Label nativeID="cep">CEP</Label>
-                    <Input
-                      aria-labelledby="cep"
-                      placeholder="38405-302"
-                      value={field.value ?? ""}
-                      onChangeText={field.onChange}
-                      onBlur={field.onBlur}
-                      editable={!isSubmitting}
-                    />
-                  </View>
-                )}
-              />
-
-              <View className="flex flex-row gap-3">
-                <View className="flex-1">
-                  {renderDecimalField("lat", "Latitude")}
-                </View>
-                <View className="flex-1">
-                  {renderDecimalField("lng", "Longitude")}
-                </View>
+              <View className="flex flex-row flex-wrap gap-3">
+                {renderDecimalField("lat", "Latitude")}
+                {renderDecimalField("lng", "Longitude")}
+                {renderDecimalField("altitude", "Altitude", "m")}
+                {renderDecimalField("distanciaSolo", "Distância do solo", "cm")}
               </View>
+
+              {renderSelectField(
+                "substrato",
+                "Substrato",
+                comOutro(substratoOptions),
+              )}
+              {substratoSelecionado === OUTRO &&
+                renderTextField("substratoOutro", "Qual substrato?")}
             </View>
           )}
 
           {tab === "temp" && (
             <View className="flex flex-row flex-wrap gap-3">
-              <View className="w-[47%]">
-                {renderDecimalField("tb", "Tb (basal)", "°C")}
-              </View>
-              <View className="w-[47%]">
-                {renderDecimalField("tSubstrato", "T substrato", "°C")}
-              </View>
-              <View className="w-[47%]">
-                {renderDecimalField("tAr", "T ar", "°C")}
-              </View>
-              <View className="w-[47%]">
-                {renderDecimalField("ctMin", "Tc mín", "°C")}
-              </View>
-              <View className="w-[47%]">
-                {renderDecimalField("ctMax", "CTMax", "°C")}
-              </View>
-              <View className="w-[47%]">
-                {renderDecimalField("tPref", "T preferencial", "°C")}
-              </View>
+              {renderDecimalField("tAr", "T ar a 1 m", "°C")}
+              {renderDecimalField("tSubstrato", "T substrato", "°C")}
+              {renderDecimalField("tb", "Tb (basal)", "°C")}
+              {renderDecimalField("ctMin", "Tc mín", "°C")}
+              {renderDecimalField("ctMax", "CTMax", "°C")}
+              {renderDecimalField("tPref", "T preferencial", "°C")}
             </View>
           )}
 
           {tab === "morfo" && (
             <View className="flex flex-row flex-wrap gap-3">
-              <View className="w-[47%]">
-                {renderDecimalField("crc", "CRC", "mm")}
-              </View>
-              <View className="w-[47%]">
-                {renderDecimalField("larguraCorpo", "Largura do corpo", "mm")}
-              </View>
-              <View className="w-[47%]">
-                {renderDecimalField("alturaCorpo", "Altura do corpo", "mm")}
-              </View>
-              <View className="w-[47%]">
-                {renderDecimalField(
-                  "comprimentoCauda",
-                  "Comprimento cauda",
-                  "mm",
-                )}
-              </View>
-              <View className="w-[47%]">
-                {renderDecimalField(
-                  "comprimentoCabeca",
-                  "Comprimento cabeça",
-                  "mm",
-                )}
-              </View>
-              <View className="w-[47%]">
-                {renderDecimalField("alturaCabeca", "Altura cabeça", "mm")}
-              </View>
-              <View className="w-[47%]">
-                {renderDecimalField("larguraCabeca", "Largura cabeça", "mm")}
-              </View>
-              <View className="w-[47%]">
-                {renderDecimalField(
-                  "pataDiantDir",
-                  "Pata diant. direita",
-                  "mm",
-                )}
-              </View>
-              <View className="w-[47%]">
-                {renderDecimalField(
-                  "pataDiantEsq",
-                  "Pata diant. esquerda",
-                  "mm",
-                )}
-              </View>
-              <View className="w-[47%]">
-                {renderDecimalField("pataTrasDir", "Pata tras. direita", "mm")}
-              </View>
-              <View className="w-[47%]">
-                {renderDecimalField("pataTrasEsq", "Pata tras. esquerda", "mm")}
-              </View>
+              {renderDecimalField("comprimentoTotal", "Comprimento total", "mm")}
+              {renderDecimalField("comprimentoCauda", "Comprimento cauda", "mm")}
+              {renderDecimalField("comprimentoTibia", "Comprimento tíbia", "mm")}
+              {renderDecimalField("comprimentoCabeca", "Comprimento cabeça", "mm")}
+              {renderDecimalField("larguraCabeca", "Largura cabeça", "mm")}
+              {renderDecimalField("distanciaOlhos", "Distância entre olhos", "mm")}
+              {renderDecimalField(
+                "distanciaFocinhoOlho",
+                "Focinho até o olho",
+                "mm",
+              )}
+              {renderDecimalField(
+                "circunferenciaCauda",
+                "Circunferência cauda",
+                "mm",
+              )}
+              {renderDecimalField("crc", "CRC", "mm")}
+              {renderDecimalField("larguraCorpo", "Largura do corpo", "mm")}
+              {renderDecimalField("alturaCorpo", "Altura do corpo", "mm")}
+              {renderDecimalField("alturaCabeca", "Altura cabeça", "mm")}
+              {renderDecimalField("pataDiantDir", "Pata diant. direita", "mm")}
+              {renderDecimalField("pataDiantEsq", "Pata diant. esquerda", "mm")}
+              {renderDecimalField("pataTrasDir", "Pata tras. direita", "mm")}
+              {renderDecimalField("pataTrasEsq", "Pata tras. esquerda", "mm")}
+            </View>
+          )}
+
+          {tab === "midia" && (
+            <View className="gap-6">
+              <FotoField
+                fotoUrl={notes?.fotoUrl}
+                pendente={fotoPendente}
+                onChange={setFotoPendente}
+                disabled={isSubmitting}
+              />
+              {visivel("cantoGravado") ? (
+                <CantoField
+                  cantoUrl={notes?.cantoUrl}
+                  pendente={cantoPendente}
+                  onChange={setCantoPendente}
+                  disabled={isSubmitting}
+                />
+              ) : null}
             </View>
           )}
         </ScrollView>
@@ -978,8 +1096,11 @@ export default function LizardForm({
             variant={"secondary"}
           >
             <Text>
-              {isSubmitting ? "Salvando..." : notes ? "Atualizar" : "Criar"}
-              Calango
+              {isSubmitting
+                ? "Salvando..."
+                : notes
+                  ? "Atualizar registro"
+                  : "Criar registro"}
             </Text>
           </Button>
         </DialogFooter>

@@ -2,6 +2,11 @@ import { relativeTime } from "@/lib/relativeTime";
 import { ChevronRight } from "lucide-react-native";
 import { Pressable, Text, View } from "react-native";
 import { Doc } from "../../../../convex/_generated/dataModel";
+import {
+  grupoDe,
+  labelGrupo,
+  labelSexo,
+} from "../../../../convex/model/especies";
 
 const avatarColors = ["#e8a33d", "#7a8f6e", "#c47a5a", "#5a7a8f", "#8f5a7a"];
 
@@ -20,7 +25,11 @@ interface ItemProps {
 }
 
 function LizardListItem({ lizard, onPress }: ItemProps) {
-  const subtitle = [lizard.sexo, lizard.exposicaoSol]
+  const subtitle = [
+    labelGrupo(grupoDe(lizard)),
+    lizard.especie,
+    labelSexo(lizard.sexo),
+  ]
     .filter(Boolean)
     .join(" · ");
 

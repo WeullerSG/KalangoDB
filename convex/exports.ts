@@ -29,43 +29,8 @@ export const getUserDataForExport = query({
         .filter((r) => r.clientId === userId)
         .map((r) => ({ ordem: r.ordem, desempenho: r.desempenho }));
 
-      const local = [obs.endereco, obs.cep, obs.lat, obs.lng]
-        .filter((v) => v !== undefined && v !== null && v !== "")
-        .join(" | ");
-
-      rows.push({
-        id: obs.nome,
-        // timestamps: o app formata no fuso do aparelho (o servidor é UTC)
-        data: obs.notedAt,
-        dataSoltura: obs.dataSoltura,
-        local,
-
-        exposicaoAoSol: obs.exposicaoSol ?? "",
-        microhabitat: obs.microhabitat ?? "",
-        sexo: obs.sexo ?? "",
-        tb: obs.tb ?? "",
-        tSubstrato: obs.tSubstrato ?? "",
-        tAr: obs.tAr ?? "",
-        crc: obs.crc ?? "",
-
-        larguraDoCorpo: obs.larguraCorpo ?? "",
-        alturaDoCorpo: obs.alturaCorpo ?? "",
-        comprimentoDaCauda: obs.comprimentoCauda ?? "",
-        comprimentoDaCabeca: obs.comprimentoCabeca ?? "",
-        alturaDaCabeca: obs.alturaCabeca ?? "",
-        larguraDaCabeca: obs.larguraCabeca ?? "",
-
-        pataDianteiraDireita: obs.pataDiantDir ?? "",
-        pataDianteiraEsquerda: obs.pataDiantEsq ?? "",
-        pataTraseiraDireita: obs.pataTrasDir ?? "",
-        pataTraseiraEsquerda: obs.pataTrasEsq ?? "",
-
-        tcmin: obs.ctMin ?? "",
-
-        corridas,
-
-        tcmax: obs.ctMax ?? "",
-      });
+      const { clientId, mediaId, mediaType, fotoKey, cantoKey, ...dados } = obs;
+      rows.push({ ...dados, corridas });
     }
 
     return rows;
