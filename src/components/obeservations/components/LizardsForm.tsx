@@ -96,7 +96,8 @@ const comOutro = (options: Opcao[]) => [
 // valor salvo -> estado do formulário (select + texto livre)
 function splitOutro(options: Opcao[], saved?: string) {
   if (!saved) return { select: "", outro: "" };
-  if (options.some((o) => o.value === saved)) return { select: saved, outro: "" };
+  if (options.some((o) => o.value === saved))
+    return { select: saved, outro: "" };
   return { select: OUTRO, outro: saved };
 }
 
@@ -186,6 +187,21 @@ const registroSchema = z
     distanciaFocinhoOlho: decimal("distanciaFocinhoOlho"),
     circunferenciaCauda: decimal("circunferenciaCauda"),
 
+    // jacarés
+    numeroAntigo: texto,
+    idEscama: texto,
+    classeTamanho: texto,
+    localCaptura: texto,
+    localSoltura: texto,
+    chip: texto,
+    brinco: texto,
+    tags: texto,
+    peso: decimal("peso"),
+    larguraParietalPosterior: decimal("larguraParietalPosterior"),
+    larguraParietalMedia: decimal("larguraParietalMedia"),
+    larguraBaseCauda: decimal("larguraBaseCauda"),
+    larguraAbdominal: decimal("larguraAbdominal"),
+
     crc: decimal("crc"),
     larguraCorpo: decimal("larguraCorpo"),
     alturaCorpo: decimal("alturaCorpo"),
@@ -198,10 +214,10 @@ const registroSchema = z
     pataTrasDir: decimal("pataTrasDir"),
     pataTrasEsq: decimal("pataTrasEsq"),
   })
-  .refine(
-    (d) => d.microhabitat !== OUTRO || !!d.microhabitatOutro?.trim(),
-    { message: "Descreva onde foi pego", path: ["microhabitatOutro"] },
-  )
+  .refine((d) => d.microhabitat !== OUTRO || !!d.microhabitatOutro?.trim(), {
+    message: "Descreva onde foi pego",
+    path: ["microhabitatOutro"],
+  })
   .refine((d) => d.substrato !== OUTRO || !!d.substratoOutro?.trim(), {
     message: "Descreva o substrato",
     path: ["substratoOutro"],
@@ -289,6 +305,20 @@ function getDefaultValues(notes?: Doc<"observations">): RegistroFormData {
     distanciaFocinhoOlho: toDisplay(notes?.distanciaFocinhoOlho),
     circunferenciaCauda: toDisplay(notes?.circunferenciaCauda),
 
+    numeroAntigo: notes?.numeroAntigo ?? "",
+    idEscama: notes?.idEscama ?? "",
+    classeTamanho: notes?.classeTamanho ?? "",
+    localCaptura: notes?.localCaptura ?? "",
+    localSoltura: notes?.localSoltura ?? "",
+    chip: notes?.chip ?? "",
+    brinco: notes?.brinco ?? "",
+    tags: notes?.tags ?? "",
+    peso: toDisplay(notes?.peso),
+    larguraParietalPosterior: toDisplay(notes?.larguraParietalPosterior),
+    larguraParietalMedia: toDisplay(notes?.larguraParietalMedia),
+    larguraBaseCauda: toDisplay(notes?.larguraBaseCauda),
+    larguraAbdominal: toDisplay(notes?.larguraAbdominal),
+
     crc: toDisplay(notes?.crc),
     larguraCorpo: toDisplay(notes?.larguraCorpo),
     alturaCorpo: toDisplay(notes?.alturaCorpo),
@@ -322,6 +352,12 @@ const TAB_FIELDS: Record<Exclude<Tab, "midia">, readonly CampoForm[]> = {
     "microhabitat",
     "microhabitatOutro",
     "canto",
+    "numeroAntigo",
+    "idEscama",
+    "classeTamanho",
+    "chip",
+    "brinco",
+    "tags",
     "observacoes",
   ],
   local: [
@@ -333,6 +369,8 @@ const TAB_FIELDS: Record<Exclude<Tab, "midia">, readonly CampoForm[]> = {
     "substrato",
     "substratoOutro",
     "distanciaSolo",
+    "localCaptura",
+    "localSoltura",
   ],
   temp: ["tAr", "tSubstrato", "tb", "ctMin", "ctMax", "tPref"],
   morfo: [
@@ -344,6 +382,11 @@ const TAB_FIELDS: Record<Exclude<Tab, "midia">, readonly CampoForm[]> = {
     "distanciaOlhos",
     "distanciaFocinhoOlho",
     "circunferenciaCauda",
+    "larguraParietalPosterior",
+    "larguraParietalMedia",
+    "larguraBaseCauda",
+    "larguraAbdominal",
+    "peso",
     "crc",
     "larguraCorpo",
     "alturaCorpo",
@@ -427,6 +470,7 @@ export default function LizardForm({
   const microhabitatSelecionado = form.watch("microhabitat");
   const substratoSelecionado = form.watch("substrato");
   const visivel = (campo: string) => campoVisivel(campoBase(campo), grupo);
+  const ehJacare = grupo === "jacares";
 
   // trocar de grupo limpa o que não vale para o novo grupo,
   // para não salvar nem validar campo escondido
@@ -518,6 +562,33 @@ export default function LizardForm({
         circunferenciaCauda: se(
           "circunferenciaCauda",
           toNumber(values.circunferenciaCauda),
+        ),
+
+        // jacarés
+        numeroAntigo: se("numeroAntigo", textoLimpo(values.numeroAntigo)),
+        idEscama: se("idEscama", textoLimpo(values.idEscama)),
+        classeTamanho: se("classeTamanho", textoLimpo(values.classeTamanho)),
+        localCaptura: se("localCaptura", textoLimpo(values.localCaptura)),
+        localSoltura: se("localSoltura", textoLimpo(values.localSoltura)),
+        chip: se("chip", textoLimpo(values.chip)),
+        brinco: se("brinco", textoLimpo(values.brinco)),
+        tags: se("tags", textoLimpo(values.tags)),
+        peso: se("peso", toNumber(values.peso)),
+        larguraParietalPosterior: se(
+          "larguraParietalPosterior",
+          toNumber(values.larguraParietalPosterior),
+        ),
+        larguraParietalMedia: se(
+          "larguraParietalMedia",
+          toNumber(values.larguraParietalMedia),
+        ),
+        larguraBaseCauda: se(
+          "larguraBaseCauda",
+          toNumber(values.larguraBaseCauda),
+        ),
+        larguraAbdominal: se(
+          "larguraAbdominal",
+          toNumber(values.larguraAbdominal),
         ),
 
         crc: se("crc", toNumber(values.crc)),
@@ -632,8 +703,9 @@ export default function LizardForm({
   const handleSubmitWithTabSwitch = form.handleSubmit(
     handleSubmit,
     (errors) => {
-      const comErro = (Object.keys(TAB_FIELDS) as (keyof typeof TAB_FIELDS)[])
-        .find((t) => TAB_FIELDS[t].some((f) => errors[f]));
+      const comErro = (
+        Object.keys(TAB_FIELDS) as (keyof typeof TAB_FIELDS)[]
+      ).find((t) => TAB_FIELDS[t].some((f) => errors[f]));
       if (comErro) setTab(comErro);
     },
   );
@@ -685,11 +757,7 @@ export default function LizardForm({
       <Text className="text-sm text-red-600">{erroDe(name)}</Text>
     ) : null;
 
-  const renderDecimalField = (
-    name: CampoForm,
-    label: string,
-    unit?: string,
-  ) =>
+  const renderDecimalField = (name: CampoForm, label: string, unit?: string) =>
     visivel(name) ? (
       <View className="w-[47%]" key={name}>
         <Controller
@@ -904,12 +972,25 @@ export default function LizardForm({
                 "Número de registro / coleta",
                 "Ex.: 0123 ou Priscilla",
               )}
-              {renderTextField("especie", "Espécie", "Ex.: Tropidurus torquatus")}
-              {renderDataField("notedAt", "Data e hora", "DD/MM/AAAA HH:MM", 16)}
+              {renderTextField(
+                "especie",
+                "Espécie",
+                "Ex.: Tropidurus torquatus",
+              )}
+              {renderDataField(
+                "notedAt",
+                "Data e hora",
+                "DD/MM/AAAA HH:MM",
+                16,
+              )}
 
               <View className="flex flex-row gap-3">
                 <View className="flex-1">
-                  {renderSelectField("estadio", "Estádio", opcoesDe(OPCOES.estadio))}
+                  {renderSelectField(
+                    "estadio",
+                    "Estádio",
+                    opcoesDe(OPCOES.estadio),
+                  )}
                 </View>
                 <View className="flex-1">
                   {renderSelectField("sexo", "Sexo", [...SEXOS])}
@@ -954,7 +1035,12 @@ export default function LizardForm({
               {renderTextField("canto", "Canto", "Descreva o canto")}
 
               {/* campos que já existiam para os calangos */}
-              {renderDataField("dataSoltura", "Data de soltura", "DD/MM/AAAA", 10)}
+              {renderDataField(
+                "dataSoltura",
+                "Data de soltura",
+                "DD/MM/AAAA",
+                10,
+              )}
               {renderSelectField(
                 "exposicaoSol",
                 "Exposição ao sol",
@@ -972,6 +1058,32 @@ export default function LizardForm({
                   "Qual local?",
                   "Ex.: poste, cerca, telhado",
                 )}
+
+              {/* jacarés: identificação do animal */}
+              {renderTextField(
+                "numeroAntigo",
+                "Numeração antiga",
+                "Ex.: CAPT006",
+              )}
+              {renderTextField(
+                "idEscama",
+                "Marcação por escamas (ID)",
+                "Ex.: D24dS256",
+              )}
+              {renderTextField(
+                "classeTamanho",
+                "Classe de tamanho",
+                "I, II, III ou IV",
+              )}
+              <View className="flex flex-row gap-3">
+                <View className="flex-1">
+                  {renderTextField("chip", "Chip")}
+                </View>
+                <View className="flex-1">
+                  {renderTextField("brinco", "Brinco")}
+                </View>
+              </View>
+              {renderTextField("tags", "Tags")}
 
               {renderTextField(
                 "observacoes",
@@ -1031,6 +1143,17 @@ export default function LizardForm({
                 {renderDecimalField("distanciaSolo", "Distância do solo", "cm")}
               </View>
 
+              {renderTextField(
+                "localCaptura",
+                "Local de captura (site)",
+                "Ex.: LGJPA",
+              )}
+              {renderTextField(
+                "localSoltura",
+                "Local de soltura",
+                "Ex.: LGJPA",
+              )}
+
               {renderSelectField(
                 "substrato",
                 "Substrato",
@@ -1054,15 +1177,43 @@ export default function LizardForm({
 
           {tab === "morfo" && (
             <View className="flex flex-row flex-wrap gap-3">
-              {renderDecimalField("comprimentoTotal", "Comprimento total", "mm")}
-              {renderDecimalField("comprimentoCauda", "Comprimento cauda", "mm")}
-              {renderDecimalField("comprimentoTibia", "Comprimento tíbia", "mm")}
-              {renderDecimalField("comprimentoCabeca", "Comprimento cabeça", "mm")}
-              {renderDecimalField("larguraCabeca", "Largura cabeça", "mm")}
-              {renderDecimalField("distanciaOlhos", "Distância entre olhos", "mm")}
+              {renderDecimalField(
+                "comprimentoTotal",
+                "Comprimento total",
+                "mm",
+              )}
+              {renderDecimalField(
+                "comprimentoCauda",
+                "Comprimento cauda",
+                "mm",
+              )}
+              {renderDecimalField(
+                "comprimentoTibia",
+                "Comprimento tíbia",
+                "mm",
+              )}
+              {renderDecimalField(
+                "comprimentoCabeca",
+                ehJacare
+                  ? "Comprimento total do crânio (HTL)"
+                  : "Comprimento cabeça",
+                "mm",
+              )}
+              {renderDecimalField(
+                "larguraCabeca",
+                ehJacare ? "Largura do crânio (HMW)" : "Largura cabeça",
+                "mm",
+              )}
+              {renderDecimalField(
+                "distanciaOlhos",
+                "Distância entre olhos",
+                "mm",
+              )}
               {renderDecimalField(
                 "distanciaFocinhoOlho",
-                "Focinho até o olho",
+                ehJacare
+                  ? "Mandíbula até o início dos olhos (HSE)"
+                  : "Focinho até o olho",
                 "mm",
               )}
               {renderDecimalField(
@@ -1070,6 +1221,27 @@ export default function LizardForm({
                 "Circunferência cauda",
                 "mm",
               )}
+              {renderDecimalField(
+                "larguraParietalPosterior",
+                "Largura do parietal posterior (HPP)",
+                "mm",
+              )}
+              {renderDecimalField(
+                "larguraParietalMedia",
+                "Largura média do parietal (HPM)",
+                "mm",
+              )}
+              {renderDecimalField(
+                "larguraBaseCauda",
+                "Largura da base da cauda (CBC)",
+                "mm",
+              )}
+              {renderDecimalField(
+                "larguraAbdominal",
+                "Largura abdominal (CAB)",
+                "mm",
+              )}
+              {renderDecimalField("peso", "Peso", "kg")}
               {renderDecimalField("crc", "CRC", "mm")}
               {renderDecimalField("larguraCorpo", "Largura do corpo", "mm")}
               {renderDecimalField("alturaCorpo", "Altura do corpo", "mm")}

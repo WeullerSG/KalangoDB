@@ -34,6 +34,11 @@ export const LIMITES_CALANGO = {
   distanciaOlhos: MEDIDA,
   distanciaFocinhoOlho: MEDIDA,
   circunferenciaCauda: MEDIDA,
+  larguraParietalPosterior: MEDIDA,
+  larguraParietalMedia: MEDIDA,
+  larguraBaseCauda: MEDIDA,
+  larguraAbdominal: MEDIDA,
+  peso: { min: 0, max: 2000 }, // kg
 } satisfies Record<string, Limite>;
 
 export const LIMITES_CORRIDA = {

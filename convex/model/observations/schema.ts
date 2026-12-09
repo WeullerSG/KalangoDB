@@ -23,6 +23,21 @@ export const camposPlanilha = {
   distanciaOlhos: v.optional(v.number()), // mm, jacarés
   distanciaFocinhoOlho: v.optional(v.number()), // mm, jacarés
   circunferenciaCauda: v.optional(v.number()), // mm, jacarés
+
+  // jacarés: identificação e medidas da planilha do Instituto Jacaré
+  numeroAntigo: v.optional(v.string()), // numeração anterior (CAPT…, IGUA…)
+  idEscama: v.optional(v.string()), // marcação por escamas
+  classeTamanho: v.optional(v.string()), // I a IV
+  localCaptura: v.optional(v.string()), // site
+  localSoltura: v.optional(v.string()),
+  chip: v.optional(v.string()),
+  brinco: v.optional(v.string()),
+  tags: v.optional(v.string()),
+  peso: v.optional(v.number()), // kg
+  larguraParietalPosterior: v.optional(v.number()), // mm, HPP
+  larguraParietalMedia: v.optional(v.number()), // mm, HPM
+  larguraBaseCauda: v.optional(v.number()), // mm, CBC
+  larguraAbdominal: v.optional(v.number()), // mm, CAB
 };
 
 export const ObservationsTable = defineTable({

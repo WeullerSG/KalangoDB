@@ -34,6 +34,20 @@ const camposPlanilhaOuNull = {
   distanciaOlhos: numeroOuNull,
   distanciaFocinhoOlho: numeroOuNull,
   circunferenciaCauda: numeroOuNull,
+
+  numeroAntigo: textoOuNull,
+  idEscama: textoOuNull,
+  classeTamanho: textoOuNull,
+  localCaptura: textoOuNull,
+  localSoltura: textoOuNull,
+  chip: textoOuNull,
+  brinco: textoOuNull,
+  tags: textoOuNull,
+  peso: numeroOuNull,
+  larguraParietalPosterior: numeroOuNull,
+  larguraParietalMedia: numeroOuNull,
+  larguraBaseCauda: numeroOuNull,
+  larguraAbdominal: numeroOuNull,
 } satisfies Record<keyof typeof camposPlanilha, unknown>;
 
 export const create = mutation({

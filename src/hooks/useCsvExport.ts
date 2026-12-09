@@ -1,15 +1,15 @@
 // hooks/useCsvExport.ts
 import { formatDataBR, formatDataHoraBR } from "@/lib/parse";
-import {
-  grupoDe,
-  labelGrupo,
-  labelSexo,
-} from "../../convex/model/especies";
+import { grupoDe, labelGrupo, labelSexo } from "../../convex/model/especies";
 import Papa from "papaparse";
 
 // Ordem da planilha de campo; depois, os campos que já existiam para os calangos.
 // key = campo salvo no Convex (exports.ts devolve os campos crus).
-const columns: { key: string; label: string; tipo?: "data" | "hora" | "sexo" | "grupo" }[] = [
+const columns: {
+  key: string;
+  label: string;
+  tipo?: "data" | "hora" | "sexo" | "grupo";
+}[] = [
   { key: "grupo", label: "Grupo", tipo: "grupo" },
   { key: "nome", label: "Numero Registro_Coleta" },
   { key: "endereco", label: "Localidade" },
@@ -44,6 +44,27 @@ const columns: { key: string; label: string; tipo?: "data" | "hora" | "sexo" | "
   { key: "canto", label: "Canto" },
   { key: "cantoUrl", label: "Canto gravado" },
   { key: "observacoes", label: "Observacoes" },
+
+  // jacarés
+  { key: "numeroAntigo", label: "Numeracao antiga" },
+  { key: "idEscama", label: "ID_Escama" },
+  { key: "classeTamanho", label: "Classe de tamanho" },
+  { key: "localCaptura", label: "Local de captura (site)" },
+  { key: "localSoltura", label: "Local de soltura" },
+  { key: "chip", label: "Chip" },
+  { key: "brinco", label: "Brinco" },
+  { key: "tags", label: "Tags" },
+  { key: "peso", label: "Peso (kg)" },
+  {
+    key: "larguraParietalPosterior",
+    label: "Largura do parietal posterior - HPP (mm)",
+  },
+  {
+    key: "larguraParietalMedia",
+    label: "Largura media do parietal - HPM (mm)",
+  },
+  { key: "larguraBaseCauda", label: "Largura da base da cauda - CBC (mm)" },
+  { key: "larguraAbdominal", label: "Largura abdominal - CAB (mm)" },
 
   // calangos (lagartos)
   { key: "dataSoltura", label: "Data de soltura", tipo: "data" },

@@ -113,7 +113,6 @@ const CAMPOS_DE_LAGARTO = [
   "ctMin",
   "ctMax",
   "tPref",
-  "crc",
   "larguraCorpo",
   "alturaCorpo",
   "alturaCabeca",
@@ -123,15 +122,34 @@ const CAMPOS_DE_LAGARTO = [
   "pataTrasEsq",
 ] as const;
 
+// planilha do Instituto Jacaré
+const CAMPOS_DE_JACARE = [
+  "numeroAntigo",
+  "idEscama",
+  "classeTamanho",
+  "localCaptura",
+  "localSoltura",
+  "chip",
+  "brinco",
+  "tags",
+  "peso",
+  "larguraParietalPosterior",
+  "larguraParietalMedia",
+  "larguraBaseCauda",
+  "larguraAbdominal",
+] as const;
+
 // Campos que só valem para alguns grupos; o resto vale para todos.
 const SO_PARA: Record<string, readonly Grupo[]> = {
   ...Object.fromEntries(CAMPOS_DE_LAGARTO.map((c) => [c, ["lagartos"]])),
+  crc: ["lagartos", "jacares"],
   comprimentoCauda: ["serpentes", "lagartos", "jacares"],
   comprimentoTibia: ["anfibios"],
   larguraCabeca: ["lagartos", "jacares"],
   distanciaOlhos: ["jacares"],
   distanciaFocinhoOlho: ["jacares"],
   circunferenciaCauda: ["jacares"],
+  ...Object.fromEntries(CAMPOS_DE_JACARE.map((c) => [c, ["jacares"]])),
   canto: ["anfibios"],
   cantoGravado: ["anfibios"],
   corridas: ["lagartos"],
