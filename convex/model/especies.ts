@@ -113,7 +113,6 @@ const CAMPOS_DE_LAGARTO = [
   "ctMin",
   "ctMax",
   "tPref",
-  "crc",
   "larguraCorpo",
   "alturaCorpo",
   "alturaCabeca",
@@ -126,6 +125,7 @@ const CAMPOS_DE_LAGARTO = [
 // Campos que só valem para alguns grupos; o resto vale para todos.
 const SO_PARA: Record<string, readonly Grupo[]> = {
   ...Object.fromEntries(CAMPOS_DE_LAGARTO.map((c) => [c, ["lagartos"]])),
+  crc: ["lagartos", "jacares"],
   comprimentoCauda: ["serpentes", "lagartos", "jacares"],
   comprimentoTibia: ["anfibios"],
   larguraCabeca: ["lagartos", "jacares"],
