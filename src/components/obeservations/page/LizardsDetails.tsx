@@ -111,14 +111,17 @@ export default function LizardsDetails({
       lat !== undefined && lng !== undefined
         ? `${lat},${lng}`
         : [endereco, cep].filter(Boolean).join(" ");
-    Linking.openURL(
-      `https://maps.google.com/?q=${encodeURIComponent(busca)}`,
-    );
+    Linking.openURL(`https://maps.google.com/?q=${encodeURIComponent(busca)}`);
   };
 
   const grupo = grupoDe(lizardId);
   const ehLagarto = campoVisivel("corridas", grupo);
+  const ehJacare = grupo === "jacares";
   const mm = (v?: number) => (v === undefined ? undefined : `${numero(v)} mm`);
+  const temTemperatura =
+    lizardId.tAr !== undefined ||
+    lizardId.tb !== undefined ||
+    lizardId.tSubstrato !== undefined;
 
   const runs =
     useQuery(api.runs.list, { observationClientId: lizardId._id }) || [];
@@ -302,6 +305,20 @@ export default function LizardsDetails({
             ["Clima", lizardId.clima],
             ["Método de amostragem", lizardId.metodoAmostragem],
             ["Canto", lizardId.canto],
+            ["Local de captura", lizardId.localCaptura],
+            ["Local de soltura", lizardId.localSoltura],
+          ]}
+        />
+
+        <Secao
+          titulo="Identificação"
+          itens={[
+            ["Numeração antiga", lizardId.numeroAntigo],
+            ["Marcação por escamas", lizardId.idEscama],
+            ["Classe de tamanho", lizardId.classeTamanho],
+            ["Chip", lizardId.chip],
+            ["Brinco", lizardId.brinco],
+            ["Tags", lizardId.tags],
           ]}
         />
 
@@ -317,54 +334,56 @@ export default function LizardsDetails({
         ) : null}
 
         {/* Temperaturas Registradas */}
-        <View className="gap-2">
-          <Text className="text-[#718477] text-xs font-semibold uppercase tracking-wider px-1">
-            Temperaturas do momento
-          </Text>
-          <View className="flex-row gap-3">
-            {lizardId.tAr !== undefined && (
-              <View className="flex-1 bg-white rounded-2xl p-4 gap-2">
-                <View className="flex-row items-center gap-2">
-                  <Thermometer size={18} color="#e8a33d" />
-                  <Text className="text-[#8a9a6e] text-xs font-semibold">
-                    Ar
+        {temTemperatura && (
+          <View className="gap-2">
+            <Text className="text-[#718477] text-xs font-semibold uppercase tracking-wider px-1">
+              Temperaturas do momento
+            </Text>
+            <View className="flex-row gap-3">
+              {lizardId.tAr !== undefined && (
+                <View className="flex-1 bg-white rounded-2xl p-4 gap-2">
+                  <View className="flex-row items-center gap-2">
+                    <Thermometer size={18} color="#e8a33d" />
+                    <Text className="text-[#8a9a6e] text-xs font-semibold">
+                      Ar
+                    </Text>
+                  </View>
+                  <Text className="text-2xl font-bold text-foreground">
+                    {lizardId.tAr}°C
                   </Text>
                 </View>
-                <Text className="text-2xl font-bold text-foreground">
-                  {lizardId.tAr}°C
-                </Text>
-              </View>
-            )}
+              )}
 
-            {lizardId.tb !== undefined && (
-              <View className="flex-1 bg-white rounded-2xl p-4 gap-2">
-                <View className="flex-row items-center gap-2">
-                  <Thermometer size={18} color="#c47a5a" />
-                  <Text className="text-[#8a9a6e] text-xs font-semibold">
-                    Basal
+              {lizardId.tb !== undefined && (
+                <View className="flex-1 bg-white rounded-2xl p-4 gap-2">
+                  <View className="flex-row items-center gap-2">
+                    <Thermometer size={18} color="#c47a5a" />
+                    <Text className="text-[#8a9a6e] text-xs font-semibold">
+                      Basal
+                    </Text>
+                  </View>
+                  <Text className="text-2xl font-bold text-foreground">
+                    {lizardId.tb}°C
                   </Text>
                 </View>
-                <Text className="text-2xl font-bold text-foreground">
-                  {lizardId.tb}°C
-                </Text>
-              </View>
-            )}
+              )}
 
-            {lizardId.tSubstrato !== undefined && (
-              <View className="flex-1 bg-white rounded-2xl p-4 gap-2">
-                <View className="flex-row items-center gap-2">
-                  <Thermometer size={18} color="#7a8f6e" />
-                  <Text className="text-[#8a9a6e] text-xs font-semibold">
-                    Substrato
+              {lizardId.tSubstrato !== undefined && (
+                <View className="flex-1 bg-white rounded-2xl p-4 gap-2">
+                  <View className="flex-row items-center gap-2">
+                    <Thermometer size={18} color="#7a8f6e" />
+                    <Text className="text-[#8a9a6e] text-xs font-semibold">
+                      Substrato
+                    </Text>
+                  </View>
+                  <Text className="text-2xl font-bold text-foreground">
+                    {lizardId.tSubstrato}°C
                   </Text>
                 </View>
-                <Text className="text-2xl font-bold text-foreground">
-                  {lizardId.tSubstrato}°C
-                </Text>
-              </View>
-            )}
+              )}
+            </View>
           </View>
-        </View>
+        )}
 
         {/* Limites Térmicos */}
         {(lizardId.ctMin !== undefined ||
@@ -416,16 +435,42 @@ export default function LizardsDetails({
           <Secao
             titulo="Morfometria"
             itens={[
+              [
+                "Peso",
+                lizardId.peso === undefined
+                  ? undefined
+                  : `${numero(lizardId.peso)} kg`,
+              ],
               ["Comprimento total", mm(lizardId.comprimentoTotal)],
               ["Comprimento rostro-cloacal", mm(lizardId.crc)],
               ["Comprimento cauda", mm(lizardId.comprimentoCauda)],
+              ["Largura da base da cauda", mm(lizardId.larguraBaseCauda)],
+              ["Largura abdominal", mm(lizardId.larguraAbdominal)],
               ["Circunferência da cauda", mm(lizardId.circunferenciaCauda)],
               ["Comprimento da tíbia", mm(lizardId.comprimentoTibia)],
-              ["Comprimento da cabeça", mm(lizardId.comprimentoCabeca)],
+              [
+                ehJacare
+                  ? "Comprimento total do crânio"
+                  : "Comprimento da cabeça",
+                mm(lizardId.comprimentoCabeca),
+              ],
               ["Altura da cabeça", mm(lizardId.alturaCabeca)],
-              ["Largura da cabeça", mm(lizardId.larguraCabeca)],
+              [
+                ehJacare ? "Largura do crânio" : "Largura da cabeça",
+                mm(lizardId.larguraCabeca),
+              ],
+              [
+                "Largura do parietal posterior",
+                mm(lizardId.larguraParietalPosterior),
+              ],
+              ["Largura média do parietal", mm(lizardId.larguraParietalMedia)],
               ["Distância entre olhos", mm(lizardId.distanciaOlhos)],
-              ["Focinho até o olho", mm(lizardId.distanciaFocinhoOlho)],
+              [
+                ehJacare
+                  ? "Mandíbula até o início dos olhos"
+                  : "Focinho até o olho",
+                mm(lizardId.distanciaFocinhoOlho),
+              ],
               ["Largura do corpo", mm(lizardId.larguraCorpo)],
               ["Altura do corpo", mm(lizardId.alturaCorpo)],
               ["Pata diant. direita", mm(lizardId.pataDiantDir)],
