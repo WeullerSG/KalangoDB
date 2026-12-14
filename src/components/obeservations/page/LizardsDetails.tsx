@@ -1,5 +1,5 @@
-import { formatDataBR } from "@/lib/parse";
-import { relativeTime } from "@/lib/relativeTime";
+import { formatDataBR, formatDataHoraBR } from "@/lib/parse";
+import { tempoDesde } from "@/lib/relativeTime";
 import { useQuery } from "convex/react";
 import * as Linking from "expo-linking";
 import {
@@ -192,7 +192,8 @@ export default function LizardsDetails({
                   .join(" · ")}
               </Text>
               <Text className="text-[#a0c496] text-xs">
-                {relativeTime(lizardId.notedAt)}
+                {formatDataHoraBR(lizardId.notedAt)} ·{" "}
+                {tempoDesde(lizardId.notedAt)}
               </Text>
             </View>
             {ehLagarto ? (
@@ -293,6 +294,39 @@ export default function LizardsDetails({
             </Pressable>
           ) : null}
         </View>
+
+        <Secao
+          titulo="Registro"
+          itens={[
+            [ehJacare ? "Numeração nova" : "Número de registro", lizardId.nome],
+            ["Grupo", labelGrupo(grupo)],
+            ["Espécie", lizardId.especie],
+            ["Data e hora da captura", formatDataHoraBR(lizardId.notedAt)],
+            ["Tempo desde a captura", tempoDesde(lizardId.notedAt)],
+          ]}
+        />
+
+        <Secao
+          titulo="Localização"
+          itens={[
+            ["Localidade", lizardId.endereco],
+            ["CEP", lizardId.cep],
+            [
+              "Latitude",
+              lizardId.lat === undefined ? undefined : numero(lizardId.lat),
+            ],
+            [
+              "Longitude",
+              lizardId.lng === undefined ? undefined : numero(lizardId.lng),
+            ],
+            [
+              "Altitude",
+              lizardId.altitude === undefined
+                ? undefined
+                : `${numero(lizardId.altitude)} m`,
+            ],
+          ]}
+        />
 
         <Secao
           titulo="Dados de campo"
