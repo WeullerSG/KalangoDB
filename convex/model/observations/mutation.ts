@@ -48,6 +48,14 @@ const camposPlanilhaOuNull = {
   larguraParietalMedia: numeroOuNull,
   larguraBaseCauda: numeroOuNull,
   larguraAbdominal: numeroOuNull,
+
+  // jacarés: medidas adicionais em cm (planilha 2026 RJ)
+  caudaCm: numeroOuNull,
+  hmwCm: numeroOuNull,
+  hseCm: numeroOuNull,
+  htlCm: numeroOuNull,
+  numeracaoNova: textoOuNull,
+  recaptura: textoOuNull,
 } satisfies Record<keyof typeof camposPlanilha, unknown>;
 
 export const create = mutation({
@@ -91,6 +99,14 @@ export const create = mutation({
     pataDiantEsq: v.optional(v.number()),
     pataTrasDir: v.optional(v.number()),
     pataTrasEsq: v.optional(v.number()),
+
+    // jacarés: medidas adicionais em cm (planilha 2026 RJ)
+    caudaCm: v.optional(v.number()), // cm
+    hmwCm: v.optional(v.number()), // cm
+    hseCm: v.optional(v.number()), // cm
+    htlCm: v.optional(v.number()), // cm
+    numeracaoNova: v.optional(v.string()),
+    recaptura: v.optional(v.string()), // "Sim" | "Não"
 
     // mídia (como já montamos antes)
     mediaId: v.optional(v.id("_storage")),
@@ -142,6 +158,14 @@ export const update = mutation({
     pataDiantEsq: numeroOuNull,
     pataTrasDir: numeroOuNull,
     pataTrasEsq: numeroOuNull,
+
+    // jacarés: medidas adicionais em cm (planilha 2026 RJ)
+    caudaCm: numeroOuNull,
+    hmwCm: numeroOuNull,
+    hseCm: numeroOuNull,
+    htlCm: numeroOuNull,
+    numeracaoNova: textoOuNull,
+    recaptura: textoOuNull,
   },
 
   handler: async (ctx, args) => {

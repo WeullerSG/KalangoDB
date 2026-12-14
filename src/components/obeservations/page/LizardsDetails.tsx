@@ -314,6 +314,8 @@ export default function LizardsDetails({
           titulo="Identificação"
           itens={[
             ["Numeração antiga", lizardId.numeroAntigo],
+            ["Numeração Nova", lizardId.numeracaoNova],
+            ["Recaptura", lizardId.recaptura],
             ["Marcação por escamas", lizardId.idEscama],
             ["Classe de tamanho", lizardId.classeTamanho],
             ["Chip", lizardId.chip],
@@ -432,9 +434,8 @@ export default function LizardsDetails({
 
         {/* Morfometria */}
         <View className="pb-5">
-          <Secao
-            titulo="Morfometria"
-            itens={[
+          {(() => {
+            const itensBase: [string, string | undefined][] = [
               [
                 "Peso",
                 lizardId.peso === undefined
@@ -459,11 +460,6 @@ export default function LizardsDetails({
                 ehJacare ? "Largura do crânio" : "Largura da cabeça",
                 mm(lizardId.larguraCabeca),
               ],
-              [
-                "Largura do parietal posterior",
-                mm(lizardId.larguraParietalPosterior),
-              ],
-              ["Largura média do parietal", mm(lizardId.larguraParietalMedia)],
               ["Distância entre olhos", mm(lizardId.distanciaOlhos)],
               [
                 ehJacare
@@ -471,14 +467,30 @@ export default function LizardsDetails({
                   : "Focinho até o olho",
                 mm(lizardId.distanciaFocinhoOlho),
               ],
+            ];
+
+            const itensJacare: [string, string | undefined][] = ehJacare
+              ? [
+                  ["Cauda (comprimento)", lizardId.caudaCm === undefined ? undefined : `${numero(lizardId.caudaCm)} cm`],
+                  ["Largura do crânio (HMW)", lizardId.hmwCm === undefined ? undefined : `${numero(lizardId.hmwCm)} cm`],
+                  ["Mandíbula até início dos olhos (HSE)", lizardId.hseCm === undefined ? undefined : `${numero(lizardId.hseCm)} cm`],
+                  ["Comprimento total do crânio (HTL)", lizardId.htlCm === undefined ? undefined : `${numero(lizardId.htlCm)} cm`],
+                ]
+              : [];
+
+            const itensFinais: [string, string | undefined][] = [
+              ...itensBase,
+              ...itensJacare,
               ["Largura do corpo", mm(lizardId.larguraCorpo)],
               ["Altura do corpo", mm(lizardId.alturaCorpo)],
               ["Pata diant. direita", mm(lizardId.pataDiantDir)],
               ["Pata diant. esquerda", mm(lizardId.pataDiantEsq)],
               ["Pata tras. direita", mm(lizardId.pataTrasDir)],
               ["Pata tras. esquerda", mm(lizardId.pataTrasEsq)],
-            ]}
-          />
+            ];
+
+            return <Secao titulo="Morfometria" itens={itensFinais} />;
+          })()}
         </View>
       </ScrollView>
     </View>
