@@ -19,6 +19,8 @@ import {
   grupoDe,
   labelGrupo,
   labelSexo,
+  MEDIDAS_JACARE,
+  rotuloMedidaJacare,
 } from "../../../../convex/model/especies";
 import LizardForm from "../components/LizardsForm";
 
@@ -117,7 +119,11 @@ export default function LizardsDetails({
   const grupo = grupoDe(lizardId);
   const ehLagarto = campoVisivel("corridas", grupo);
   const ehJacare = grupo === "jacares";
-  const mm = (v?: number) => (v === undefined ? undefined : `${numero(v)} mm`);
+  const unidade = (u: string) => (v?: number) =>
+    v === undefined ? undefined : `${numero(v)} ${u}`;
+  const mm = unidade("mm");
+  const cm = unidade("cm");
+  const kg = unidade("kg");
   const temTemperatura =
     lizardId.tAr !== undefined ||
     lizardId.tb !== undefined ||
@@ -313,8 +319,7 @@ export default function LizardsDetails({
         <Secao
           titulo="Identificação"
           itens={[
-            ["Numeração antiga", lizardId.numeroAntigo],
-            ["Numeração Nova", lizardId.numeracaoNova],
+            ["Número (planilha)", lizardId.numeroAntigo],
             ["Recaptura", lizardId.recaptura],
             ["Marcação por escamas", lizardId.idEscama],
             ["Classe de tamanho", lizardId.classeTamanho],
@@ -434,63 +439,34 @@ export default function LizardsDetails({
 
         {/* Morfometria */}
         <View className="pb-5">
-          {(() => {
-            const itensBase: [string, string | undefined][] = [
-              [
-                "Peso",
-                lizardId.peso === undefined
-                  ? undefined
-                  : `${numero(lizardId.peso)} kg`,
-              ],
-              ["Comprimento total", mm(lizardId.comprimentoTotal)],
-              ["Comprimento rostro-cloacal", mm(lizardId.crc)],
-              ["Comprimento cauda", mm(lizardId.comprimentoCauda)],
-              ["Largura da base da cauda", mm(lizardId.larguraBaseCauda)],
-              ["Largura abdominal", mm(lizardId.larguraAbdominal)],
-              ["Circunferência da cauda", mm(lizardId.circunferenciaCauda)],
-              ["Comprimento da tíbia", mm(lizardId.comprimentoTibia)],
-              [
-                ehJacare
-                  ? "Comprimento total do crânio"
-                  : "Comprimento da cabeça",
-                mm(lizardId.comprimentoCabeca),
-              ],
-              ["Altura da cabeça", mm(lizardId.alturaCabeca)],
-              [
-                ehJacare ? "Largura do crânio" : "Largura da cabeça",
-                mm(lizardId.larguraCabeca),
-              ],
-              ["Distância entre olhos", mm(lizardId.distanciaOlhos)],
-              [
-                ehJacare
-                  ? "Mandíbula até o início dos olhos"
-                  : "Focinho até o olho",
-                mm(lizardId.distanciaFocinhoOlho),
-              ],
-            ];
-
-            const itensJacare: [string, string | undefined][] = ehJacare
-              ? [
-                  ["Cauda (comprimento)", lizardId.caudaCm === undefined ? undefined : `${numero(lizardId.caudaCm)} cm`],
-                  ["Largura do crânio (HMW)", lizardId.hmwCm === undefined ? undefined : `${numero(lizardId.hmwCm)} cm`],
-                  ["Mandíbula até início dos olhos (HSE)", lizardId.hseCm === undefined ? undefined : `${numero(lizardId.hseCm)} cm`],
-                  ["Comprimento total do crânio (HTL)", lizardId.htlCm === undefined ? undefined : `${numero(lizardId.htlCm)} cm`],
-                ]
-              : [];
-
-            const itensFinais: [string, string | undefined][] = [
-              ...itensBase,
-              ...itensJacare,
-              ["Largura do corpo", mm(lizardId.larguraCorpo)],
-              ["Altura do corpo", mm(lizardId.alturaCorpo)],
-              ["Pata diant. direita", mm(lizardId.pataDiantDir)],
-              ["Pata diant. esquerda", mm(lizardId.pataDiantEsq)],
-              ["Pata tras. direita", mm(lizardId.pataTrasDir)],
-              ["Pata tras. esquerda", mm(lizardId.pataTrasEsq)],
-            ];
-
-            return <Secao titulo="Morfometria" itens={itensFinais} />;
-          })()}
+          <Secao
+            titulo="Morfometria"
+            itens={
+              ehJacare
+                ? [
+                    ...MEDIDAS_JACARE.map((m): [string, string | undefined] => [
+                      rotuloMedidaJacare(m),
+                      cm(lizardId[m.campo]),
+                    ]),
+                    ["Peso", kg(lizardId.peso)],
+                  ]
+                : [
+                    ["Comprimento total", mm(lizardId.comprimentoTotal)],
+                    ["Comprimento rostro-cloacal", mm(lizardId.crc)],
+                    ["Comprimento cauda", mm(lizardId.comprimentoCauda)],
+                    ["Comprimento da tíbia", mm(lizardId.comprimentoTibia)],
+                    ["Comprimento da cabeça", mm(lizardId.comprimentoCabeca)],
+                    ["Altura da cabeça", mm(lizardId.alturaCabeca)],
+                    ["Largura da cabeça", mm(lizardId.larguraCabeca)],
+                    ["Largura do corpo", mm(lizardId.larguraCorpo)],
+                    ["Altura do corpo", mm(lizardId.alturaCorpo)],
+                    ["Pata diant. direita", mm(lizardId.pataDiantDir)],
+                    ["Pata diant. esquerda", mm(lizardId.pataDiantEsq)],
+                    ["Pata tras. direita", mm(lizardId.pataTrasDir)],
+                    ["Pata tras. esquerda", mm(lizardId.pataTrasEsq)],
+                  ]
+            }
+          />
         </View>
       </ScrollView>
     </View>
