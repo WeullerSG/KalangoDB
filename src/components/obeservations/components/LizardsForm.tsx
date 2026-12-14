@@ -596,9 +596,16 @@ export default function LizardForm({
       };
 
       const pendente = notes?.pendente;
-      // novo registro (no navegador) ou um que ainda está no aparelho:
-      // vai para a fila e é enviado quando houver internet
-      if ((!notes && filaDisponivel() && dono) || pendente) {
+      // registro já enviado editado sem internet: a alteração vai para a fila
+      const edicaoOffline =
+        !!notes &&
+        !pendente &&
+        filaDisponivel() &&
+        !!dono &&
+        semConexao(convex);
+      // novo registro (no navegador), um que ainda está no aparelho, ou
+      // edição sem internet: vai para a fila e é enviado quando houver conexão
+      if ((!notes && filaDisponivel() && dono) || pendente || edicaoOffline) {
         const guardar = async (
           arquivo: ArquivoPendente | null,
         ): Promise<ArquivoGuardado | undefined> =>
@@ -614,15 +621,24 @@ export default function LizardForm({
         const canto = visivel("cantoGravado")
           ? await guardar(cantoPendente)
           : undefined;
-        const uuid = pendente?.uuid ?? Crypto.randomUUID();
+        const uuid =
+          pendente?.uuid ??
+          (edicaoOffline ? `edicao:${notes!._id}` : Crypto.randomUUID());
         const salvo = await alterarPendente(uuid, (atual) => {
           if (pendente && !atual) return null;
-          const base = atual ?? {
-            uuid,
-            dono: dono!,
-            criadoEm: Date.now(),
-            versao: 0,
-          };
+          const base =
+            atual ??
+            (edicaoOffline
+              ? {
+                  uuid,
+                  dono: dono!,
+                  criadoEm: Date.now(),
+                  versao: 0,
+                  idServidor: notes!._id,
+                  versaoEnviada: 0,
+                  edicao: true,
+                }
+              : { uuid, dono: dono!, criadoEm: Date.now(), versao: 0 });
           return {
             ...base,
             dados: dadosRegistro,
@@ -643,12 +659,6 @@ export default function LizardForm({
         }
         handleClose();
         return;
-      }
-
-      if (notes && semConexao(convex)) {
-        throw new Error(
-          "Sem internet: para editar um registro já enviado é preciso conexão. Tente de novo quando tiver sinal.",
-        );
       }
 
       let id = notes?._id ?? createdId;

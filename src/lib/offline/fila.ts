@@ -29,11 +29,12 @@ export type Pendente = {
   idServidor?: Doc<"observations">["_id"]; // já criado no servidor
   versaoEnviada?: number; // versão dos dados que o servidor tem
   erro?: string; // último erro de envio, para mostrar na lista
+  edicao?: boolean; // alteração de um registro que já estava no servidor
 };
 
 // registro da lista: os do servidor e os que ainda estão no aparelho
 export type RegistroLista = Doc<"observations"> & {
-  pendente?: { uuid: string; erro?: string };
+  pendente?: { uuid: string; erro?: string; edicao?: boolean };
 };
 
 const BANCO = "kalango-offline";
@@ -199,8 +200,23 @@ export function juntarComPendentes(
   pendentes: Pendente[],
 ): RegistroLista[] {
   const ids = new Set<string>(doServidor.map((r) => r._id));
+  const porId = new Map(
+    pendentes.filter((p) => p.idServidor).map((p) => [p.idServidor!, p]),
+  );
+  // registro do servidor com mudança ainda no aparelho: mostra como ficou
+  const servidor: RegistroLista[] = doServidor.map((r) => {
+    const p = porId.get(r._id);
+    if (!p) return r;
+    return {
+      ...r,
+      ...(p.versao !== p.versaoEnviada ? p.dados : {}),
+      fotoUrl: urlDoArquivo(p.foto) ?? r.fotoUrl,
+      cantoUrl: urlDoArquivo(p.canto) ?? r.cantoUrl,
+      pendente: { uuid: p.uuid, erro: p.erro, edicao: p.edicao },
+    };
+  });
   const locais: RegistroLista[] = pendentes
-    // já criado no servidor e presente na lista: mostra o do servidor
+    // já criado no servidor e presente na lista: aparece junto ao do servidor
     .filter((p) => !(p.idServidor && ids.has(p.idServidor)))
     .map((p) => ({
       ...p.dados,
@@ -210,10 +226,9 @@ export function juntarComPendentes(
       uuidCliente: p.uuid,
       fotoUrl: urlDoArquivo(p.foto),
       cantoUrl: urlDoArquivo(p.canto),
-      pendente: { uuid: p.uuid, erro: p.erro },
+      pendente: { uuid: p.uuid, erro: p.erro, edicao: p.edicao },
     }));
-  if (locais.length === 0) return doServidor;
-  return [...locais, ...doServidor].sort(
+  return [...locais, ...servidor].sort(
     (a, b) => b.notedAt - a.notedAt || b._creationTime - a._creationTime,
   );
 }
