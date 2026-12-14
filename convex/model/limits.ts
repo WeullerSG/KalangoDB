@@ -1,9 +1,12 @@
 // Limites usados pelo formulário (src/) e pelo servidor (convex/).
+import { CampoMedidaJacare, MEDIDAS_JACARE } from "./especies";
+
 export type Limite = { min: number; max: number };
 
 const TEMPERATURA: Limite = { min: -20, max: 80 }; // °C
 // mm; até 10 m cobre serpentes e jacarés grandes
 const MEDIDA: Limite = { min: 0, max: 10000 };
+const MEDIDA_CM: Limite = { min: 0, max: 1000 }; // jacarés
 
 export const LIMITES_CALANGO = {
   lat: { min: -90, max: 90 },
@@ -31,20 +34,12 @@ export const LIMITES_CALANGO = {
   pataTrasEsq: MEDIDA,
   comprimentoTotal: MEDIDA,
   comprimentoTibia: MEDIDA,
-  distanciaOlhos: MEDIDA,
-  distanciaFocinhoOlho: MEDIDA,
-  circunferenciaCauda: MEDIDA,
-  larguraParietalPosterior: MEDIDA,
-  larguraParietalMedia: MEDIDA,
-  larguraBaseCauda: MEDIDA,
-  larguraAbdominal: MEDIDA,
-  peso: { min: 0, max: 2000 }, // kg
 
-  // jacarés: medidas em cm (planilha 2026 RJ)
-  caudaCm: { min: 0, max: 500 }, // cm
-  hmwCm: { min: 0, max: 100 }, // cm
-  hseCm: { min: 0, max: 100 }, // cm
-  htlCm: { min: 0, max: 100 }, // cm
+  // jacarés (cm e kg)
+  ...(Object.fromEntries(
+    MEDIDAS_JACARE.map((m) => [m.campo, MEDIDA_CM]),
+  ) as Record<CampoMedidaJacare, Limite>),
+  peso: { min: 0, max: 2000 }, // kg
 } satisfies Record<string, Limite>;
 
 export const LIMITES_CORRIDA = {

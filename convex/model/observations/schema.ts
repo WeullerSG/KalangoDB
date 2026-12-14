@@ -20,32 +20,32 @@ export const camposPlanilha = {
   distanciaSolo: v.optional(v.number()), // cm
   comprimentoTotal: v.optional(v.number()), // mm
   comprimentoTibia: v.optional(v.number()), // mm, anfíbios
-  distanciaOlhos: v.optional(v.number()), // mm, jacarés
-  distanciaFocinhoOlho: v.optional(v.number()), // mm, jacarés
-  circunferenciaCauda: v.optional(v.number()), // mm, jacarés
 
-  // jacarés: identificação e medidas da planilha do Instituto Jacaré
-  numeroAntigo: v.optional(v.string()), // numeração anterior (CAPT…, IGUA…)
+  // jacarés: identificação (planilha do Instituto Jacaré)
+  numeroAntigo: v.optional(v.string()), // coluna "Numero" (CAPT…, IGUA…)
   idEscama: v.optional(v.string()), // marcação por escamas
   classeTamanho: v.optional(v.string()), // I a IV
+  recaptura: v.optional(v.string()), // "Sim" | "Não"
   localCaptura: v.optional(v.string()), // site
   localSoltura: v.optional(v.string()),
   chip: v.optional(v.string()),
   brinco: v.optional(v.string()),
   tags: v.optional(v.string()),
-  peso: v.optional(v.number()), // kg
-  larguraParietalPosterior: v.optional(v.number()), // mm, HPP
-  larguraParietalMedia: v.optional(v.number()), // mm, HPM
-  larguraBaseCauda: v.optional(v.number()), // mm, CBC
-  larguraAbdominal: v.optional(v.number()), // mm, CAB
 
-  // jacarés: medidas adicionais em cm (planilha 2026 RJ)
-  caudaCm: v.optional(v.number()), // cm - tamanho da cauda (comprimento)
-  hmwCm: v.optional(v.number()), // cm - largura do crânio / largura máxima (HMW)
-  hseCm: v.optional(v.number()), // cm - mandíbula até início dos olhos (HSE)
-  htlCm: v.optional(v.number()), // cm - comprimento total do crânio (HTL)
-  numeracaoNova: v.optional(v.string()), // nova numeração
-  recaptura: v.optional(v.string()), // "Sim" | "Não"
+  // jacarés: medidas em cm (lista em MEDIDAS_JACARE) e peso em kg
+  peso: v.optional(v.number()),
+  ctCm: v.optional(v.number()),
+  crcCm: v.optional(v.number()),
+  caudaCm: v.optional(v.number()),
+  hppCm: v.optional(v.number()),
+  hpmCm: v.optional(v.number()),
+  hmwCm: v.optional(v.number()),
+  hseCm: v.optional(v.number()),
+  htlCm: v.optional(v.number()),
+  cbcCm: v.optional(v.number()),
+  cabCm: v.optional(v.number()),
+  distanciaOlhosCm: v.optional(v.number()),
+  circunferenciaCaudaCm: v.optional(v.number()),
 };
 
 export const ObservationsTable = defineTable({

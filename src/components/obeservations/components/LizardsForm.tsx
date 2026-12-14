@@ -53,10 +53,13 @@ import {
 import { api } from "../../../../convex/_generated/api";
 import { Doc, Id } from "../../../../convex/_generated/dataModel";
 import {
+  CampoMedidaJacare,
   campoVisivel,
   GRUPOS,
   grupoDe,
+  MEDIDAS_JACARE,
   OPCOES,
+  rotuloMedidaJacare,
   SEXOS,
   SUBSTRATOS,
 } from "../../../../convex/model/especies";
@@ -119,6 +122,11 @@ const exposicaoOptions: Opcao[] = [
 const decimal = (campo: keyof typeof LIMITES_CALANGO) =>
   decimalString(LIMITES_CALANGO[campo]);
 const texto = z.string().optional();
+
+// medidas dos jacarés (cm), uma por item de MEDIDAS_JACARE
+const medidasJacareSchema = Object.fromEntries(
+  MEDIDAS_JACARE.map((m) => [m.campo, decimal(m.campo)]),
+) as Record<CampoMedidaJacare, ReturnType<typeof decimal>>;
 
 const registroSchema = z
   .object({
@@ -183,32 +191,19 @@ const registroSchema = z
 
     comprimentoTotal: decimal("comprimentoTotal"),
     comprimentoTibia: decimal("comprimentoTibia"),
-    distanciaOlhos: decimal("distanciaOlhos"),
-    distanciaFocinhoOlho: decimal("distanciaFocinhoOlho"),
-    circunferenciaCauda: decimal("circunferenciaCauda"),
 
     // jacarés
     numeroAntigo: texto,
     idEscama: texto,
     classeTamanho: texto,
+    recaptura: texto,
     localCaptura: texto,
     localSoltura: texto,
     chip: texto,
     brinco: texto,
     tags: texto,
     peso: decimal("peso"),
-    larguraParietalPosterior: decimal("larguraParietalPosterior"),
-    larguraParietalMedia: decimal("larguraParietalMedia"),
-    larguraBaseCauda: decimal("larguraBaseCauda"),
-    larguraAbdominal: decimal("larguraAbdominal"),
-
-    // jacarés: medidas adicionais em cm (planilha 2026 RJ)
-    caudaCm: decimalString({ min: 0, max: 500 }), // cm
-    hmwCm: decimalString({ min: 0, max: 100 }), // cm
-    hseCm: decimalString({ min: 0, max: 100 }), // cm
-    htlCm: decimalString({ min: 0, max: 100 }), // cm
-    numeracaoNova: texto,
-    recaptura: texto,
+    ...medidasJacareSchema,
 
     crc: decimal("crc"),
     larguraCorpo: decimal("larguraCorpo"),
@@ -309,31 +304,20 @@ function getDefaultValues(notes?: Doc<"observations">): RegistroFormData {
 
     comprimentoTotal: toDisplay(notes?.comprimentoTotal),
     comprimentoTibia: toDisplay(notes?.comprimentoTibia),
-    distanciaOlhos: toDisplay(notes?.distanciaOlhos),
-    distanciaFocinhoOlho: toDisplay(notes?.distanciaFocinhoOlho),
-    circunferenciaCauda: toDisplay(notes?.circunferenciaCauda),
 
     numeroAntigo: notes?.numeroAntigo ?? "",
     idEscama: notes?.idEscama ?? "",
     classeTamanho: notes?.classeTamanho ?? "",
+    recaptura: notes?.recaptura ?? "",
     localCaptura: notes?.localCaptura ?? "",
     localSoltura: notes?.localSoltura ?? "",
     chip: notes?.chip ?? "",
     brinco: notes?.brinco ?? "",
     tags: notes?.tags ?? "",
     peso: toDisplay(notes?.peso),
-    larguraParietalPosterior: toDisplay(notes?.larguraParietalPosterior),
-    larguraParietalMedia: toDisplay(notes?.larguraParietalMedia),
-    larguraBaseCauda: toDisplay(notes?.larguraBaseCauda),
-    larguraAbdominal: toDisplay(notes?.larguraAbdominal),
-
-    // jacarés: medidas adicionais em cm (planilha 2026 RJ)
-    caudaCm: toDisplay(notes?.caudaCm),
-    hmwCm: toDisplay(notes?.hmwCm),
-    hseCm: toDisplay(notes?.hseCm),
-    htlCm: toDisplay(notes?.htlCm),
-    numeracaoNova: notes?.numeracaoNova ?? "",
-    recaptura: notes?.recaptura ?? "",
+    ...(Object.fromEntries(
+      MEDIDAS_JACARE.map((m) => [m.campo, toDisplay(notes?.[m.campo])]),
+    ) as Record<CampoMedidaJacare, string>),
 
     crc: toDisplay(notes?.crc),
     larguraCorpo: toDisplay(notes?.larguraCorpo),
@@ -371,7 +355,6 @@ const TAB_FIELDS: Record<Exclude<Tab, "midia">, readonly CampoForm[]> = {
     "numeroAntigo",
     "idEscama",
     "classeTamanho",
-    "numeracaoNova",
     "recaptura",
     "chip",
     "brinco",
@@ -397,19 +380,8 @@ const TAB_FIELDS: Record<Exclude<Tab, "midia">, readonly CampoForm[]> = {
     "comprimentoTibia",
     "comprimentoCabeca",
     "larguraCabeca",
-    "distanciaOlhos",
-    "distanciaFocinhoOlho",
-    "circunferenciaCauda",
-    "larguraParietalPosterior",
-    "larguraParietalMedia",
-    "larguraBaseCauda",
-    "larguraAbdominal",
     "peso",
-    // jacarés: medidas adicionais em cm (planilha 2026 RJ)
-    "caudaCm",
-    "hmwCm",
-    "hseCm",
-    "htlCm",
+    ...MEDIDAS_JACARE.map((m) => m.campo),
     "crc",
     "larguraCorpo",
     "alturaCorpo",
@@ -566,7 +538,10 @@ export default function LizardForm({
         ctMax: se("ctMax", toNumber(values.ctMax)),
         tPref: se("tPref", toNumber(values.tPref)),
 
-        comprimentoTotal: toNumber(values.comprimentoTotal),
+        comprimentoTotal: se(
+          "comprimentoTotal",
+          toNumber(values.comprimentoTotal),
+        ),
         comprimentoCauda: se(
           "comprimentoCauda",
           toNumber(values.comprimentoCauda),
@@ -575,52 +550,29 @@ export default function LizardForm({
           "comprimentoTibia",
           toNumber(values.comprimentoTibia),
         ),
-        comprimentoCabeca: toNumber(values.comprimentoCabeca),
+        comprimentoCabeca: se(
+          "comprimentoCabeca",
+          toNumber(values.comprimentoCabeca),
+        ),
         larguraCabeca: se("larguraCabeca", toNumber(values.larguraCabeca)),
-        distanciaOlhos: se("distanciaOlhos", toNumber(values.distanciaOlhos)),
-        distanciaFocinhoOlho: se(
-          "distanciaFocinhoOlho",
-          toNumber(values.distanciaFocinhoOlho),
-        ),
-        circunferenciaCauda: se(
-          "circunferenciaCauda",
-          toNumber(values.circunferenciaCauda),
-        ),
 
         // jacarés
         numeroAntigo: se("numeroAntigo", textoLimpo(values.numeroAntigo)),
         idEscama: se("idEscama", textoLimpo(values.idEscama)),
         classeTamanho: se("classeTamanho", textoLimpo(values.classeTamanho)),
+        recaptura: se("recaptura", values.recaptura || undefined),
         localCaptura: se("localCaptura", textoLimpo(values.localCaptura)),
         localSoltura: se("localSoltura", textoLimpo(values.localSoltura)),
         chip: se("chip", textoLimpo(values.chip)),
         brinco: se("brinco", textoLimpo(values.brinco)),
         tags: se("tags", textoLimpo(values.tags)),
         peso: se("peso", toNumber(values.peso)),
-        larguraParietalPosterior: se(
-          "larguraParietalPosterior",
-          toNumber(values.larguraParietalPosterior),
-        ),
-        larguraParietalMedia: se(
-          "larguraParietalMedia",
-          toNumber(values.larguraParietalMedia),
-        ),
-        larguraBaseCauda: se(
-          "larguraBaseCauda",
-          toNumber(values.larguraBaseCauda),
-        ),
-        larguraAbdominal: se(
-          "larguraAbdominal",
-          toNumber(values.larguraAbdominal),
-        ),
-
-        // jacarés: medidas adicionais em cm (planilha 2026 RJ)
-        caudaCm: se("caudaCm", toNumber(values.caudaCm)),
-        hmwCm: se("hmwCm", toNumber(values.hmwCm)),
-        hseCm: se("hseCm", toNumber(values.hseCm)),
-        htlCm: se("htlCm", toNumber(values.htlCm)),
-        numeracaoNova: se("numeracaoNova", textoLimpo(values.numeracaoNova)),
-        recaptura: se("recaptura", textoLimpo(values.recaptura)),
+        ...(Object.fromEntries(
+          MEDIDAS_JACARE.map((m) => [
+            m.campo,
+            se(m.campo, toNumber(values[m.campo])),
+          ]),
+        ) as Record<CampoMedidaJacare, number | undefined>),
 
         crc: se("crc", toNumber(values.crc)),
         larguraCorpo: se("larguraCorpo", toNumber(values.larguraCorpo)),
@@ -1000,8 +952,8 @@ export default function LizardForm({
               )}
               {renderTextField(
                 "nome",
-                "Número de registro / coleta",
-                "Ex.: 0123 ou Priscilla",
+                ehJacare ? "Numeração nova" : "Número de registro / coleta",
+                ehJacare ? "Ex.: RJ925" : "Ex.: 0123 ou Priscilla",
               )}
               {renderTextField(
                 "especie",
@@ -1093,7 +1045,7 @@ export default function LizardForm({
               {/* jacarés: identificação do animal */}
               {renderTextField(
                 "numeroAntigo",
-                "Numeração antiga",
+                "Número (planilha)",
                 "Ex.: CAPT006",
               )}
               {renderTextField(
@@ -1105,11 +1057,6 @@ export default function LizardForm({
                 "classeTamanho",
                 "Classe de tamanho",
                 "I, II, III ou IV",
-              )}
-              {renderTextField(
-                "numeracaoNova",
-                "Numeração Nova",
-                "Ex.: 2026.001",
               )}
               {renderSelectField("recaptura", "Recaptura", [
                 { value: "Sim", label: "Sim" },
@@ -1217,86 +1164,63 @@ export default function LizardForm({
 
           {tab === "morfo" && (
             <View className="flex flex-row flex-wrap gap-3">
-              {renderDecimalField(
-                "comprimentoTotal",
-                "Comprimento total",
-                "mm",
+              {ehJacare ? (
+                <>
+                  {/* jacarés: medidas da planilha do Instituto Jacaré, em cm */}
+                  {MEDIDAS_JACARE.map((m) =>
+                    renderDecimalField(m.campo, rotuloMedidaJacare(m), "cm"),
+                  )}
+                  {renderDecimalField("peso", "Peso", "kg")}
+                </>
+              ) : (
+                <>
+                  {renderDecimalField(
+                    "comprimentoTotal",
+                    "Comprimento total",
+                    "mm",
+                  )}
+                  {renderDecimalField(
+                    "comprimentoCauda",
+                    "Comprimento cauda",
+                    "mm",
+                  )}
+                  {renderDecimalField(
+                    "comprimentoTibia",
+                    "Comprimento tíbia",
+                    "mm",
+                  )}
+                  {renderDecimalField(
+                    "comprimentoCabeca",
+                    "Comprimento cabeça",
+                    "mm",
+                  )}
+                  {renderDecimalField("larguraCabeca", "Largura cabeça", "mm")}
+                  {renderDecimalField("crc", "CRC", "mm")}
+                  {renderDecimalField("larguraCorpo", "Largura do corpo", "mm")}
+                  {renderDecimalField("alturaCorpo", "Altura do corpo", "mm")}
+                  {renderDecimalField("alturaCabeca", "Altura cabeça", "mm")}
+                  {renderDecimalField(
+                    "pataDiantDir",
+                    "Pata diant. direita",
+                    "mm",
+                  )}
+                  {renderDecimalField(
+                    "pataDiantEsq",
+                    "Pata diant. esquerda",
+                    "mm",
+                  )}
+                  {renderDecimalField(
+                    "pataTrasDir",
+                    "Pata tras. direita",
+                    "mm",
+                  )}
+                  {renderDecimalField(
+                    "pataTrasEsq",
+                    "Pata tras. esquerda",
+                    "mm",
+                  )}
+                </>
               )}
-              {renderDecimalField(
-                "comprimentoCauda",
-                "Comprimento cauda",
-                "mm",
-              )}
-              {renderDecimalField(
-                "comprimentoTibia",
-                "Comprimento tíbia",
-                "mm",
-              )}
-              {renderDecimalField(
-                "comprimentoCabeca",
-                ehJacare
-                  ? "Comprimento total do crânio (HTL)"
-                  : "Comprimento cabeça",
-                "mm",
-              )}
-              {renderDecimalField(
-                "larguraCabeca",
-                ehJacare ? "Largura do crânio (HMW)" : "Largura cabeça",
-                "mm",
-              )}
-              {renderDecimalField(
-                "distanciaOlhos",
-                "Distância entre olhos",
-                "mm",
-              )}
-              {renderDecimalField(
-                "distanciaFocinhoOlho",
-                ehJacare
-                  ? "Mandíbula até o início dos olhos (HSE)"
-                  : "Focinho até o olho",
-                "mm",
-              )}
-              {renderDecimalField(
-                "circunferenciaCauda",
-                "Circunferência cauda",
-                "mm",
-              )}
-              {renderDecimalField(
-                "larguraParietalPosterior",
-                "Largura do parietal posterior (HPP)",
-                "mm",
-              )}
-              {renderDecimalField(
-                "larguraParietalMedia",
-                "Largura média do parietal (HPM)",
-                "mm",
-              )}
-              {renderDecimalField(
-                "larguraBaseCauda",
-                "Largura da base da cauda (CBC)",
-                "mm",
-              )}
-              {renderDecimalField(
-                "larguraAbdominal",
-                "Largura abdominal (CAB)",
-                "mm",
-              )}
-              {renderDecimalField("peso", "Peso", "kg")}
-
-              {/* jacarés: medidas adicionais em cm (planilha 2026 RJ) */}
-              {ehJacare && renderDecimalField("caudaCm", "Cauda (comprimento)", "cm")}
-              {ehJacare && renderDecimalField("hmwCm", "Largura do crânio (HMW)", "cm")}
-              {ehJacare && renderDecimalField("hseCm", "Mandíbula até início dos olhos (HSE)", "cm")}
-              {ehJacare && renderDecimalField("htlCm", "Comprimento total do crânio (HTL)", "cm")}
-
-              {renderDecimalField("crc", "CRC", "mm")}
-              {renderDecimalField("larguraCorpo", "Largura do corpo", "mm")}
-              {renderDecimalField("alturaCorpo", "Altura do corpo", "mm")}
-              {renderDecimalField("alturaCabeca", "Altura cabeça", "mm")}
-              {renderDecimalField("pataDiantDir", "Pata diant. direita", "mm")}
-              {renderDecimalField("pataDiantEsq", "Pata diant. esquerda", "mm")}
-              {renderDecimalField("pataTrasDir", "Pata tras. direita", "mm")}
-              {renderDecimalField("pataTrasEsq", "Pata tras. esquerda", "mm")}
             </View>
           )}
 

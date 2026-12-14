@@ -31,37 +31,56 @@ const camposPlanilhaOuNull = {
   distanciaSolo: numeroOuNull,
   comprimentoTotal: numeroOuNull,
   comprimentoTibia: numeroOuNull,
-  distanciaOlhos: numeroOuNull,
-  distanciaFocinhoOlho: numeroOuNull,
-  circunferenciaCauda: numeroOuNull,
 
   numeroAntigo: textoOuNull,
   idEscama: textoOuNull,
   classeTamanho: textoOuNull,
+  recaptura: textoOuNull,
   localCaptura: textoOuNull,
   localSoltura: textoOuNull,
   chip: textoOuNull,
   brinco: textoOuNull,
   tags: textoOuNull,
+
   peso: numeroOuNull,
+  ctCm: numeroOuNull,
+  crcCm: numeroOuNull,
+  caudaCm: numeroOuNull,
+  hppCm: numeroOuNull,
+  hpmCm: numeroOuNull,
+  hmwCm: numeroOuNull,
+  hseCm: numeroOuNull,
+  htlCm: numeroOuNull,
+  cbcCm: numeroOuNull,
+  cabCm: numeroOuNull,
+  distanciaOlhosCm: numeroOuNull,
+  circunferenciaCaudaCm: numeroOuNull,
+} satisfies Record<keyof typeof camposPlanilha, unknown>;
+
+// Campos que versões antigas do app ainda enviam (medidas dos jacarés em mm):
+// aceitos para não dar erro em quem está com o app aberto, mas descartados.
+const camposAntigos = {
+  distanciaOlhos: numeroOuNull,
+  distanciaFocinhoOlho: numeroOuNull,
+  circunferenciaCauda: numeroOuNull,
   larguraParietalPosterior: numeroOuNull,
   larguraParietalMedia: numeroOuNull,
   larguraBaseCauda: numeroOuNull,
   larguraAbdominal: numeroOuNull,
-
-  // jacarés: medidas adicionais em cm (planilha 2026 RJ)
-  caudaCm: numeroOuNull,
-  hmwCm: numeroOuNull,
-  hseCm: numeroOuNull,
-  htlCm: numeroOuNull,
   numeracaoNova: textoOuNull,
-  recaptura: textoOuNull,
-} satisfies Record<keyof typeof camposPlanilha, unknown>;
+};
+
+function semCamposAntigos<T extends Record<string, unknown>>(dados: T) {
+  const limpo: Record<string, unknown> = { ...dados };
+  for (const campo of Object.keys(camposAntigos)) delete limpo[campo];
+  return limpo as Omit<T, keyof typeof camposAntigos>;
+}
 
 export const create = mutation({
   args: {
     clientId: v.string(), // UUID = idempotência
     ...camposPlanilha,
+    ...camposAntigos,
     nome: v.string(),
     notedAt: v.number(),
     dataSoltura: v.optional(v.number()),
@@ -100,14 +119,6 @@ export const create = mutation({
     pataTrasDir: v.optional(v.number()),
     pataTrasEsq: v.optional(v.number()),
 
-    // jacarés: medidas adicionais em cm (planilha 2026 RJ)
-    caudaCm: v.optional(v.number()), // cm
-    hmwCm: v.optional(v.number()), // cm
-    hseCm: v.optional(v.number()), // cm
-    htlCm: v.optional(v.number()), // cm
-    numeracaoNova: v.optional(v.string()),
-    recaptura: v.optional(v.string()), // "Sim" | "Não"
-
     // mídia (como já montamos antes)
     mediaId: v.optional(v.id("_storage")),
     mediaType: v.optional(v.string()),
@@ -116,7 +127,7 @@ export const create = mutation({
     const clientId = await exigirUsuario(ctx);
     validarCalango(args);
     // clientId do args é só o UUID de idempotência; o dono é o usuário logado
-    const { clientId: _uuid, ...dados } = args;
+    const { clientId: _uuid, ...dados } = semCamposAntigos(args);
     return await ctx.db.insert("observations", { ...dados, clientId });
   },
 });
@@ -125,6 +136,7 @@ export const update = mutation({
   args: {
     id: v.id("observations"),
     ...camposPlanilhaOuNull,
+    ...camposAntigos,
 
     nome: v.string(),
     notedAt: v.number(),
@@ -158,18 +170,10 @@ export const update = mutation({
     pataDiantEsq: numeroOuNull,
     pataTrasDir: numeroOuNull,
     pataTrasEsq: numeroOuNull,
-
-    // jacarés: medidas adicionais em cm (planilha 2026 RJ)
-    caudaCm: numeroOuNull,
-    hmwCm: numeroOuNull,
-    hseCm: numeroOuNull,
-    htlCm: numeroOuNull,
-    numeracaoNova: textoOuNull,
-    recaptura: textoOuNull,
   },
 
   handler: async (ctx, args) => {
-    const { id, ...dados } = args;
+    const { id, ...dados } = semCamposAntigos(args);
 
     const userId = await exigirUsuario(ctx);
     await exigirCalangoDoUsuario(ctx, id, userId);

@@ -1,6 +1,11 @@
 // hooks/useCsvExport.ts
 import { formatDataBR, formatDataHoraBR } from "@/lib/parse";
-import { grupoDe, labelGrupo, labelSexo } from "../../convex/model/especies";
+import {
+  grupoDe,
+  labelGrupo,
+  labelSexo,
+  MEDIDAS_JACARE,
+} from "../../convex/model/especies";
 import Papa from "papaparse";
 
 // Ordem da planilha de campo; depois, os campos que já existiam para os calangos.
@@ -38,33 +43,25 @@ const columns: {
   { key: "fotoUrl", label: "ID_Foto_Principal" },
   { key: "comprimentoCabeca", label: "Comprimento da cabeça (mm)" },
   { key: "larguraCabeca", label: "Largura da cabeça (mm)" },
-  { key: "distanciaOlhos", label: "Distância entre olhos (mm)" },
-  { key: "distanciaFocinhoOlho", label: "Distância focinho-olho (mm)" },
-  { key: "circunferenciaCauda", label: "Circunferência da cauda (mm)" },
   { key: "canto", label: "Canto" },
   { key: "cantoUrl", label: "Canto gravado" },
   { key: "observacoes", label: "Observacoes" },
 
-  // jacarés
-  { key: "numeroAntigo", label: "Numeracao antiga" },
+  // jacarés (planilha do Instituto Jacaré)
+  { key: "numeroAntigo", label: "Numero (planilha)" },
   { key: "idEscama", label: "ID_Escama" },
-  { key: "classeTamanho", label: "Classe de tamanho" },
-  { key: "localCaptura", label: "Local de captura (site)" },
-  { key: "localSoltura", label: "Local de soltura" },
-  { key: "chip", label: "Chip" },
-  { key: "brinco", label: "Brinco" },
+  { key: "classeTamanho", label: "Classe Tamanho" },
+  { key: "recaptura", label: "Recaptura" },
+  { key: "localCaptura", label: "Site" },
+  { key: "localSoltura", label: "Soltura" },
+  { key: "chip", label: "CHIP" },
+  { key: "brinco", label: "BRINCO" },
   { key: "tags", label: "Tags" },
+  ...MEDIDAS_JACARE.map((m) => ({
+    key: m.campo,
+    label: `${m.sigla || m.label} (cm)`,
+  })),
   { key: "peso", label: "Peso (kg)" },
-  {
-    key: "larguraParietalPosterior",
-    label: "Largura do parietal posterior - HPP (mm)",
-  },
-  {
-    key: "larguraParietalMedia",
-    label: "Largura media do parietal - HPM (mm)",
-  },
-  { key: "larguraBaseCauda", label: "Largura da base da cauda - CBC (mm)" },
-  { key: "larguraAbdominal", label: "Largura abdominal - CAB (mm)" },
 
   // calangos (lagartos)
   { key: "dataSoltura", label: "Data de soltura", tipo: "data" },
