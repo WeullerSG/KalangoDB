@@ -137,6 +137,13 @@ const CAMPOS_DE_JACARE = [
   "larguraParietalMedia",
   "larguraBaseCauda",
   "larguraAbdominal",
+  // medidas adicionais em cm (planilha 2026 RJ)
+  "caudaCm",
+  "hmwCm",
+  "hseCm",
+  "htlCm",
+  "numeracaoNova",
+  "recaptura",
 ] as const;
 
 // Campos que só valem para alguns grupos; o resto vale para todos.
@@ -150,6 +157,13 @@ const SO_PARA: Record<string, readonly Grupo[]> = {
   distanciaFocinhoOlho: ["jacares"],
   circunferenciaCauda: ["jacares"],
   ...Object.fromEntries(CAMPOS_DE_JACARE.map((c) => [c, ["jacares"]])),
+  // medidas adicionais em cm (planilha 2026 RJ) - só jacarés
+  caudaCm: ["jacares"],
+  hmwCm: ["jacares"],
+  hseCm: ["jacares"],
+  htlCm: ["jacares"],
+  numeracaoNova: ["jacares"],
+  recaptura: ["jacares"],
   canto: ["anfibios"],
   cantoGravado: ["anfibios"],
   corridas: ["lagartos"],

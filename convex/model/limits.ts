@@ -39,6 +39,12 @@ export const LIMITES_CALANGO = {
   larguraBaseCauda: MEDIDA,
   larguraAbdominal: MEDIDA,
   peso: { min: 0, max: 2000 }, // kg
+
+  // jacarés: medidas em cm (planilha 2026 RJ)
+  caudaCm: { min: 0, max: 500 }, // cm
+  hmwCm: { min: 0, max: 100 }, // cm
+  hseCm: { min: 0, max: 100 }, // cm
+  htlCm: { min: 0, max: 100 }, // cm
 } satisfies Record<string, Limite>;
 
 export const LIMITES_CORRIDA = {

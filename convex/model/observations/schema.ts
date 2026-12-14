@@ -38,6 +38,14 @@ export const camposPlanilha = {
   larguraParietalMedia: v.optional(v.number()), // mm, HPM
   larguraBaseCauda: v.optional(v.number()), // mm, CBC
   larguraAbdominal: v.optional(v.number()), // mm, CAB
+
+  // jacarés: medidas adicionais em cm (planilha 2026 RJ)
+  caudaCm: v.optional(v.number()), // cm - tamanho da cauda (comprimento)
+  hmwCm: v.optional(v.number()), // cm - largura do crânio / largura máxima (HMW)
+  hseCm: v.optional(v.number()), // cm - mandíbula até início dos olhos (HSE)
+  htlCm: v.optional(v.number()), // cm - comprimento total do crânio (HTL)
+  numeracaoNova: v.optional(v.string()), // nova numeração
+  recaptura: v.optional(v.string()), // "Sim" | "Não"
 };
 
 export const ObservationsTable = defineTable({

@@ -202,6 +202,14 @@ const registroSchema = z
     larguraBaseCauda: decimal("larguraBaseCauda"),
     larguraAbdominal: decimal("larguraAbdominal"),
 
+    // jacarés: medidas adicionais em cm (planilha 2026 RJ)
+    caudaCm: decimalString({ min: 0, max: 500 }), // cm
+    hmwCm: decimalString({ min: 0, max: 100 }), // cm
+    hseCm: decimalString({ min: 0, max: 100 }), // cm
+    htlCm: decimalString({ min: 0, max: 100 }), // cm
+    numeracaoNova: texto,
+    recaptura: texto,
+
     crc: decimal("crc"),
     larguraCorpo: decimal("larguraCorpo"),
     alturaCorpo: decimal("alturaCorpo"),
@@ -319,6 +327,14 @@ function getDefaultValues(notes?: Doc<"observations">): RegistroFormData {
     larguraBaseCauda: toDisplay(notes?.larguraBaseCauda),
     larguraAbdominal: toDisplay(notes?.larguraAbdominal),
 
+    // jacarés: medidas adicionais em cm (planilha 2026 RJ)
+    caudaCm: toDisplay(notes?.caudaCm),
+    hmwCm: toDisplay(notes?.hmwCm),
+    hseCm: toDisplay(notes?.hseCm),
+    htlCm: toDisplay(notes?.htlCm),
+    numeracaoNova: notes?.numeracaoNova ?? "",
+    recaptura: notes?.recaptura ?? "",
+
     crc: toDisplay(notes?.crc),
     larguraCorpo: toDisplay(notes?.larguraCorpo),
     alturaCorpo: toDisplay(notes?.alturaCorpo),
@@ -355,6 +371,8 @@ const TAB_FIELDS: Record<Exclude<Tab, "midia">, readonly CampoForm[]> = {
     "numeroAntigo",
     "idEscama",
     "classeTamanho",
+    "numeracaoNova",
+    "recaptura",
     "chip",
     "brinco",
     "tags",
@@ -387,6 +405,11 @@ const TAB_FIELDS: Record<Exclude<Tab, "midia">, readonly CampoForm[]> = {
     "larguraBaseCauda",
     "larguraAbdominal",
     "peso",
+    // jacarés: medidas adicionais em cm (planilha 2026 RJ)
+    "caudaCm",
+    "hmwCm",
+    "hseCm",
+    "htlCm",
     "crc",
     "larguraCorpo",
     "alturaCorpo",
@@ -590,6 +613,14 @@ export default function LizardForm({
           "larguraAbdominal",
           toNumber(values.larguraAbdominal),
         ),
+
+        // jacarés: medidas adicionais em cm (planilha 2026 RJ)
+        caudaCm: se("caudaCm", toNumber(values.caudaCm)),
+        hmwCm: se("hmwCm", toNumber(values.hmwCm)),
+        hseCm: se("hseCm", toNumber(values.hseCm)),
+        htlCm: se("htlCm", toNumber(values.htlCm)),
+        numeracaoNova: se("numeracaoNova", textoLimpo(values.numeracaoNova)),
+        recaptura: se("recaptura", textoLimpo(values.recaptura)),
 
         crc: se("crc", toNumber(values.crc)),
         larguraCorpo: se("larguraCorpo", toNumber(values.larguraCorpo)),
@@ -1075,6 +1106,15 @@ export default function LizardForm({
                 "Classe de tamanho",
                 "I, II, III ou IV",
               )}
+              {renderTextField(
+                "numeracaoNova",
+                "Numeração Nova",
+                "Ex.: 2026.001",
+              )}
+              {renderSelectField("recaptura", "Recaptura", [
+                { value: "Sim", label: "Sim" },
+                { value: "Não", label: "Não" },
+              ])}
               <View className="flex flex-row gap-3">
                 <View className="flex-1">
                   {renderTextField("chip", "Chip")}
@@ -1242,6 +1282,13 @@ export default function LizardForm({
                 "mm",
               )}
               {renderDecimalField("peso", "Peso", "kg")}
+
+              {/* jacarés: medidas adicionais em cm (planilha 2026 RJ) */}
+              {ehJacare && renderDecimalField("caudaCm", "Cauda (comprimento)", "cm")}
+              {ehJacare && renderDecimalField("hmwCm", "Largura do crânio (HMW)", "cm")}
+              {ehJacare && renderDecimalField("hseCm", "Mandíbula até início dos olhos (HSE)", "cm")}
+              {ehJacare && renderDecimalField("htlCm", "Comprimento total do crânio (HTL)", "cm")}
+
               {renderDecimalField("crc", "CRC", "mm")}
               {renderDecimalField("larguraCorpo", "Largura do corpo", "mm")}
               {renderDecimalField("alturaCorpo", "Altura do corpo", "mm")}
