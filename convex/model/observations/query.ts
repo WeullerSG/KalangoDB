@@ -6,10 +6,13 @@ export const list = query({
   handler: async (ctx) => {
     const userId = await getAuthUserId(ctx);
     if (!userId) return [];
-    return ctx.db
+    const registros = await ctx.db
       .query("observations")
       .withIndex("by_client_id", (q) => q.eq("clientId", userId))
-      .order("asc")
       .collect();
+    // captura mais recente primeiro; na mesma data, o cadastrado por último
+    return registros.sort(
+      (a, b) => b.notedAt - a.notedAt || b._creationTime - a._creationTime,
+    );
   },
 });
