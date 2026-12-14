@@ -83,7 +83,9 @@ function LizardListItem({ lizard, onPress }: ItemProps) {
             >
               {lizard.pendente.erro
                 ? `Não enviado: ${lizard.pendente.erro}`
-                : "Aguardando envio"}
+                : lizard.pendente.edicao
+                  ? "Alteração aguardando envio"
+                  : "Aguardando envio"}
             </Text>
           </View>
         ) : null}

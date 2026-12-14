@@ -131,14 +131,15 @@ export default function LizardsDetails({
     lizardId.tb !== undefined ||
     lizardId.tSubstrato !== undefined;
 
-  // registro ainda só no aparelho: não tem corridas nem id no servidor
   const pendente = lizardId.pendente;
+  // registro ainda só no aparelho: não tem corridas nem id no servidor
+  const soNoAparelho = lizardId._id.startsWith("pendente:");
   const runs =
     useQuery(
       api.runs.list,
-      pendente ? "skip" : { observationClientId: lizardId._id },
+      soNoAparelho ? "skip" : { observationClientId: lizardId._id },
     ) || [];
-  const ehLagartoNoServidor = ehLagarto && !pendente;
+  const ehLagartoNoServidor = ehLagarto && !soNoAparelho;
 
   return (
     <View className="flex-1 bg-[#f2efe6]">
@@ -186,7 +187,9 @@ export default function LizardsDetails({
             >
               {pendente.erro
                 ? `Ainda não foi enviado: ${pendente.erro}. Corrija pelo botão + ou aguarde uma nova tentativa.`
-                : "Salvo neste aparelho. Será enviado automaticamente quando houver internet."}
+                : pendente.edicao
+                  ? "Alterações salvas neste aparelho. Serão enviadas automaticamente quando houver internet."
+                  : "Salvo neste aparelho. Será enviado automaticamente quando houver internet."}
             </Text>
           </View>
         ) : null}
