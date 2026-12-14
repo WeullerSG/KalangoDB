@@ -9,8 +9,22 @@ import {
 import { exportToCsv } from "@/hooks/useCsvExport";
 import { mensagemDeErro } from "@/lib/parse";
 import { useAuthActions } from "@convex-dev/auth/react";
+import {
+  filaDisponivel,
+  gravarCache,
+  juntarComPendentes,
+  lerCache,
+  type RegistroLista,
+} from "@/lib/offline/fila";
+import { useConectado, useDono, usePendentes } from "@/lib/offline/hooks";
 import { useQuery } from "convex/react";
-import { Download, LogOut, Search, Settings } from "lucide-react-native";
+import {
+  CloudOff,
+  Download,
+  LogOut,
+  Search,
+  Settings,
+} from "lucide-react-native";
 import { useEffect, useMemo, useState } from "react";
 import { Pressable, ScrollView, Text, TextInput, View } from "react-native";
 import { api } from "../../../../convex/_generated/api";
@@ -27,7 +41,30 @@ export default function ObservationsPage({
   onViewRuns,
 }: ObservationsPageProps) {
   const { signOut } = useAuthActions();
-  const calangos = useQuery(api.observations.list) || [];
+  const doServidor = useQuery(api.observations.list);
+  const dono = useDono();
+  const pendentes = usePendentes(dono);
+  const conectado = useConectado();
+  const chaveCache = dono ? `lista:${dono}` : null;
+
+  // guarda a última lista para abrir sem internet
+  const [doCache, setDoCache] = useState<Doc<"observations">[] | null>(null);
+  useEffect(() => {
+    if (!chaveCache || !filaDisponivel()) return;
+    if (doServidor) {
+      gravarCache(chaveCache, doServidor).catch(console.error);
+    } else {
+      lerCache<Doc<"observations">[]>(chaveCache)
+        .then(setDoCache)
+        .catch(console.error);
+    }
+  }, [chaveCache, doServidor]);
+
+  const calangos = useMemo(
+    () => juntarComPendentes(doServidor ?? doCache ?? [], pendentes),
+    [doServidor, doCache, pendentes],
+  );
+  const comErro = pendentes.filter((p) => p.erro).length;
   const [busca, setBusca] = useState("");
   // "" = todos os grupos
   const [grupoFiltro, setGrupoFiltro] = useState("");
@@ -36,7 +73,11 @@ export default function ObservationsPage({
   const handleExport = async () => {
     setExportError("");
     if (!data) {
-      setExportError("Os dados ainda estão carregando. Tente de novo.");
+      setExportError(
+        conectado
+          ? "Os dados ainda estão carregando. Tente de novo."
+          : "Sem internet: a exportação precisa de conexão.",
+      );
       return;
     }
     try {
@@ -45,14 +86,19 @@ export default function ObservationsPage({
       setExportError(mensagemDeErro(err));
     }
   };
-  const [selectedLizard, setSelectedLizard] =
-    useState<Doc<"observations"> | null>(null);
+  const [selectedLizard, setSelectedLizard] = useState<RegistroLista | null>(
+    null,
+  );
 
   useEffect(() => {
     setSelectedLizard((atual) => {
       if (!atual) return null;
 
-      const atualizado = calangos.find((calango) => calango._id === atual._id);
+      // registro do aparelho que acabou de ser enviado: passa a ser o do servidor
+      const atualizado =
+        calangos.find((calango) => calango._id === atual._id) ??
+        (atual.pendente &&
+          calangos.find((c) => c.uuidCliente === atual.pendente!.uuid));
 
       return atualizado ?? atual;
     });
@@ -98,6 +144,22 @@ export default function ObservationsPage({
                 : `${filtrados.length} de ${calangos.length} registros`}
             </Text>
           </View>
+          {!conectado || pendentes.length > 0 ? (
+            <View className="flex-row items-center gap-1.5 mt-1">
+              {!conectado ? <CloudOff size={14} color="#9a6b12" /> : null}
+              <Text className="text-[13px] text-[#9a6b12]">
+                {[
+                  !conectado ? "Sem internet" : null,
+                  pendentes.length
+                    ? `${pendentes.length} aguardando envio`
+                    : null,
+                  comErro ? `${comErro} com erro` : null,
+                ]
+                  .filter(Boolean)
+                  .join(" · ")}
+              </Text>
+            </View>
+          ) : null}
         </View>
 
         <DropdownMenu>

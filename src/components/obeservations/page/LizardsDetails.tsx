@@ -1,3 +1,4 @@
+import { type RegistroLista } from "@/lib/offline/fila";
 import { formatDataBR, formatDataHoraBR } from "@/lib/parse";
 import { tempoDesde } from "@/lib/relativeTime";
 import { useQuery } from "convex/react";
@@ -5,6 +6,7 @@ import * as Linking from "expo-linking";
 import {
   Activity,
   ArrowLeft,
+  CloudUpload,
   MapPin,
   Mic,
   Plus,
@@ -91,7 +93,7 @@ function Secao({
 }
 
 interface PropsDetails {
-  lizardId: Doc<"observations">;
+  lizardId: RegistroLista;
   onBack: () => void;
   onViewRuns?: (observationClientId: Id<"observations">) => void;
 }
@@ -129,8 +131,14 @@ export default function LizardsDetails({
     lizardId.tb !== undefined ||
     lizardId.tSubstrato !== undefined;
 
+  // registro ainda só no aparelho: não tem corridas nem id no servidor
+  const pendente = lizardId.pendente;
   const runs =
-    useQuery(api.runs.list, { observationClientId: lizardId._id }) || [];
+    useQuery(
+      api.runs.list,
+      pendente ? "skip" : { observationClientId: lizardId._id },
+    ) || [];
+  const ehLagartoNoServidor = ehLagarto && !pendente;
 
   return (
     <View className="flex-1 bg-[#f2efe6]">
@@ -161,6 +169,28 @@ export default function LizardsDetails({
         contentContainerClassName="px-4 pb-20 gap-4"
         showsVerticalScrollIndicator={false}
       >
+        {pendente ? (
+          <View
+            className={`flex-row items-start gap-2 rounded-2xl p-3 ${
+              pendente.erro ? "bg-red-50" : "bg-[#fbf3df]"
+            }`}
+          >
+            <CloudUpload
+              size={18}
+              color={pendente.erro ? "#b91c1c" : "#9a6b12"}
+            />
+            <Text
+              className={`flex-1 text-sm ${
+                pendente.erro ? "text-red-700" : "text-[#7a5410]"
+              }`}
+            >
+              {pendente.erro
+                ? `Ainda não foi enviado: ${pendente.erro}. Corrija pelo botão + ou aguarde uma nova tentativa.`
+                : "Salvo neste aparelho. Será enviado automaticamente quando houver internet."}
+            </Text>
+          </View>
+        ) : null}
+
         {lizardId.fotoUrl ? (
           <Image
             source={{ uri: lizardId.fotoUrl }}
@@ -196,7 +226,7 @@ export default function LizardsDetails({
                 {tempoDesde(lizardId.notedAt)}
               </Text>
             </View>
-            {ehLagarto ? (
+            {ehLagartoNoServidor ? (
               <Text className="text-[#a0c496] text-sm">
                 Corridas registradas: {runs.length}
               </Text>
@@ -281,8 +311,8 @@ export default function LizardsDetails({
             </Pressable>
           ) : null}
 
-          {/* Botão: ver corridas (só lagartos) */}
-          {ehLagarto ? (
+          {/* Botão: ver corridas (só lagartos já enviados) */}
+          {ehLagartoNoServidor ? (
             <Pressable
               onPress={handleVerCorridas}
               className="flex-row items-center justify-center gap-2 bg-[#e8e4d8] rounded-2xl py-3 mt-1 active:opacity-80"

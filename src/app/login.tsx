@@ -13,6 +13,7 @@ import { Text } from "@/components/ui/text";
 import { useAuthActions } from "@convex-dev/auth/react";
 import { useState } from "react";
 import { Pressable, View } from "react-native";
+import { GoogleIcon } from "@/components/google-icon";
 
 export function Login() {
   const { signIn } = useAuthActions();
@@ -152,9 +153,10 @@ export function Login() {
 
               <Button
                 variant="outline"
-                className="mt-4 w-full"
+                className="mt-4 w-full flex-row items-center gap-2"
                 onPress={() => void signIn("google")}
               >
+                <GoogleIcon />
                 <Text>Entrar com Google</Text>
               </Button>
 
