@@ -453,6 +453,7 @@ export default function LizardForm({
     endereco?: string;
     altitude?: number | null;
     lat?: number;
+    precisao?: number; // metros (raio de erro informado pelo GPS)
   }>({});
   const [isLocating, setIsLocating] = useState(false);
   const [locError, setLocError] = useState("");
@@ -716,10 +717,21 @@ export default function LizardForm({
         (resolve, reject) => {
           navigator.geolocation.getCurrentPosition(resolve, reject, {
             enableHighAccuracy: true,
-            timeout: 10000,
+            // sem internet o GPS acha os satélites sozinho: a 1ª leitura
+            // pode passar de 10 s, principalmente na mata
+            timeout: 30000,
+            // leitura dos últimos 2 min serve (capturas seguidas no mesmo ponto)
+            maximumAge: 120000,
           });
         },
-      );
+      ).catch((err: GeolocationPositionError) => {
+        const mensagens: Record<number, string> = {
+          1: "permissão de localização negada; libere nas configurações do navegador",
+          2: "GPS sem sinal; tente em um lugar mais aberto",
+          3: "o GPS demorou mais de 30 s; tente de novo em um lugar mais aberto",
+        };
+        throw new Error(mensagens[err?.code] ?? err?.message ?? "erro no GPS");
+      });
 
       const lat = position.coords.latitude;
       const lng = position.coords.longitude;
@@ -747,7 +759,12 @@ export default function LizardForm({
         console.warn("Reverse geocoding falhou:", geoErr);
       }
 
-      setDados({ lat, endereco, altitude });
+      setDados({
+        lat,
+        endereco,
+        altitude,
+        precisao: Math.round(position.coords.accuracy),
+      });
       form.setValue("lat", toDisplay(lat));
       form.setValue("lng", toDisplay(lng));
       if (altitude !== null) form.setValue("altitude", toDisplay(altitude));
@@ -1173,7 +1190,7 @@ export default function LizardForm({
                 <MapPin size={16} />
                 <Text>
                   {isLocating
-                    ? "Localizando..."
+                    ? "Localizando (até 30 s)..."
                     : "Usar minha localização atual"}
                 </Text>
               </Button>
@@ -1184,6 +1201,20 @@ export default function LizardForm({
                     📍 Localização capturada
                     {dados.endereco ? `: ${dados.endereco}` : ""}
                   </Text>
+                  {dados.precisao !== undefined ? (
+                    <Text
+                      className={`text-sm ${
+                        dados.precisao > 50
+                          ? "text-amber-600"
+                          : "text-green-700"
+                      }`}
+                    >
+                      Precisão: ± {dados.precisao} m
+                      {dados.precisao > 50
+                        ? " (sinal fraco: se puder, tente de novo em um lugar mais aberto)"
+                        : ""}
+                    </Text>
+                  ) : null}
                   {dados.altitude === null ? (
                     <Text className="text-sm text-amber-600">
                       Este aparelho não informou a altitude. Preencha
