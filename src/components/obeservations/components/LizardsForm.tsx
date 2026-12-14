@@ -42,7 +42,15 @@ import {
   toNumber,
   undefinedParaNull,
 } from "@/lib/parse";
-import { useAction, useMutation } from "convex/react";
+import {
+  alterarPendente,
+  filaDisponivel,
+  type ArquivoGuardado,
+  type RegistroLista,
+} from "@/lib/offline/fila";
+import { useDono } from "@/lib/offline/hooks";
+import { conectado, semConexao, sincronizar } from "@/lib/offline/sincronizar";
+import { useAction, useConvex, useMutation } from "convex/react";
 import {
   Camera,
   MapPin,
@@ -254,7 +262,8 @@ type Tab = "geral" | "local" | "temp" | "morfo" | "midia";
 const campoBase = (campo: string) => campo.replace(/Outro$/, "");
 
 interface AddLizards {
-  notes?: Doc<"observations">;
+  // registro do servidor, ou ainda só no aparelho (notes.pendente)
+  notes?: RegistroLista;
   open?: boolean;
   onOpenChange?: (open: boolean) => void;
   onClose?: () => void;
@@ -432,6 +441,8 @@ export default function LizardForm({
   const updateObservation = useMutation(api.observations.update);
   const attachMedia = useMutation(api.observations.attachMediaToObservation);
   const generateUploadUrl = useAction(api.runs.generateUploadUrl);
+  const convex = useConvex();
+  const dono = useDono();
 
   const form = useForm<RegistroFormData>({
     resolver: zodResolver(registroSchema),
@@ -584,6 +595,62 @@ export default function LizardForm({
         pataTrasEsq: se("pataTrasEsq", toNumber(values.pataTrasEsq)),
       };
 
+      const pendente = notes?.pendente;
+      // novo registro (no navegador) ou um que ainda está no aparelho:
+      // vai para a fila e é enviado quando houver internet
+      if ((!notes && filaDisponivel() && dono) || pendente) {
+        const guardar = async (
+          arquivo: ArquivoPendente | null,
+        ): Promise<ArquivoGuardado | undefined> =>
+          arquivo
+            ? {
+                id: Crypto.randomUUID(),
+                blob: await (await fetch(arquivo.uri)).blob(),
+                nome: arquivo.nome,
+                contentType: arquivo.contentType,
+              }
+            : undefined;
+        const foto = await guardar(fotoPendente);
+        const canto = visivel("cantoGravado")
+          ? await guardar(cantoPendente)
+          : undefined;
+        const uuid = pendente?.uuid ?? Crypto.randomUUID();
+        const salvo = await alterarPendente(uuid, (atual) => {
+          if (pendente && !atual) return null;
+          const base = atual ?? {
+            uuid,
+            dono: dono!,
+            criadoEm: Date.now(),
+            versao: 0,
+          };
+          return {
+            ...base,
+            dados: dadosRegistro,
+            versao: base.versao + 1,
+            foto: foto ?? atual?.foto,
+            canto: visivel("cantoGravado")
+              ? (canto ?? atual?.canto)
+              : undefined,
+          };
+        });
+        if (!salvo) {
+          throw new Error(
+            "Este registro acabou de ser enviado. Abra-o de novo na lista para editar.",
+          );
+        }
+        if (dono && conectado(convex)) {
+          sincronizar(convex, dono).catch(console.error);
+        }
+        handleClose();
+        return;
+      }
+
+      if (notes && semConexao(convex)) {
+        throw new Error(
+          "Sem internet: para editar um registro já enviado é preciso conexão. Tente de novo quando tiver sinal.",
+        );
+      }
+
       let id = notes?._id ?? createdId;
       if (id) {
         await updateObservation({ id, ...undefinedParaNull(dadosRegistro) });
@@ -656,8 +723,12 @@ export default function LizardForm({
       let endereco: string | undefined;
       let cep: string | undefined;
       try {
+        // sem internet (ou sinal fraco) não segura o GPS: fica só lat/lng
         const res = await fetch(
           `https://nominatim.openstreetmap.org/reverse?format=json&lat=${lat}&lon=${lng}`,
+          typeof AbortSignal.timeout === "function"
+            ? { signal: AbortSignal.timeout(6000) }
+            : undefined,
         );
         const geo = await res.json();
         endereco = geo?.display_name;

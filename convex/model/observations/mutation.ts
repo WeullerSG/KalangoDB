@@ -127,8 +127,19 @@ export const create = mutation({
     const clientId = await exigirUsuario(ctx);
     validarCalango(args);
     // clientId do args é só o UUID de idempotência; o dono é o usuário logado
-    const { clientId: _uuid, ...dados } = semCamposAntigos(args);
-    return await ctx.db.insert("observations", { ...dados, clientId });
+    const { clientId: uuidCliente, ...dados } = semCamposAntigos(args);
+    // mesmo registro enviado de novo (fila offline, conexão que caiu no meio)
+    const existente = await ctx.db
+      .query("observations")
+      .withIndex("by_uuid_cliente", (q) => q.eq("uuidCliente", uuidCliente))
+      .filter((q) => q.eq(q.field("clientId"), clientId))
+      .first();
+    if (existente) return existente._id;
+    return await ctx.db.insert("observations", {
+      ...dados,
+      clientId,
+      uuidCliente,
+    });
   },
 });
 

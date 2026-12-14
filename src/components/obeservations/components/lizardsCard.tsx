@@ -1,7 +1,7 @@
 import { formatDataBR } from "@/lib/parse";
-import { ChevronRight } from "lucide-react-native";
+import { ChevronRight, CloudUpload, TriangleAlert } from "lucide-react-native";
 import { Pressable, Text, View } from "react-native";
-import { Doc } from "../../../../convex/_generated/dataModel";
+import { type RegistroLista } from "@/lib/offline/fila";
 import {
   grupoDe,
   labelGrupo,
@@ -20,7 +20,7 @@ function getInitials(nome: string) {
 }
 
 interface ItemProps {
-  lizard: Doc<"observations">;
+  lizard: RegistroLista;
   onPress?: () => void;
 }
 
@@ -68,6 +68,25 @@ function LizardListItem({ lizard, onPress }: ItemProps) {
             {infoLine}
           </Text>
         ) : null}
+        {lizard.pendente ? (
+          <View className="flex-row items-center gap-1 mt-0.5">
+            {lizard.pendente.erro ? (
+              <TriangleAlert size={12} color="#b91c1c" />
+            ) : (
+              <CloudUpload size={12} color="#9a6b12" />
+            )}
+            <Text
+              className={`text-xs flex-1 ${
+                lizard.pendente.erro ? "text-red-700" : "text-[#9a6b12]"
+              }`}
+              numberOfLines={2}
+            >
+              {lizard.pendente.erro
+                ? `Não enviado: ${lizard.pendente.erro}`
+                : "Aguardando envio"}
+            </Text>
+          </View>
+        ) : null}
       </View>
 
       <ChevronRight size={20} color="#9ca3af" />
@@ -76,8 +95,8 @@ function LizardListItem({ lizard, onPress }: ItemProps) {
 }
 
 interface CardProps {
-  lizards: Doc<"observations">[];
-  onItemPress?: (lizard: Doc<"observations">) => void;
+  lizards: RegistroLista[];
+  onItemPress?: (lizard: RegistroLista) => void;
 }
 
 export default function LizardsCard({ lizards, onItemPress }: CardProps) {

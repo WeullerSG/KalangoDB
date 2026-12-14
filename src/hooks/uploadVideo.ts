@@ -31,7 +31,22 @@ export async function uploadArquivo(
 ) {
   const fileResponse = await fetch(arquivo.uri);
   const blob = await fileResponse.blob();
+  return uploadBlob(blob, arquivo, pasta, generateUploadUrl);
+}
 
+type GerarUrl = (args: {
+  filename: string;
+  contentType: string;
+  pasta: PastaUpload;
+}) => Promise<{ uploadUrl: string; key: string }>;
+
+// Sobe um arquivo já lido (ex.: guardado na fila offline) pro R2.
+export async function uploadBlob(
+  blob: Blob,
+  arquivo: { nome?: string | null; contentType?: string | null },
+  pasta: PastaUpload,
+  generateUploadUrl: GerarUrl,
+) {
   const contentType =
     arquivo.contentType || blob.type || "application/octet-stream";
   const filename =

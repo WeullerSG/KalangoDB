@@ -99,4 +99,10 @@ export const ObservationsTable = defineTable({
   fotoUrl: v.optional(v.string()),
   cantoKey: v.optional(v.string()),
   cantoUrl: v.optional(v.string()),
-}).index("by_client_id", ["clientId"]);
+
+  // código gerado no aparelho ao cadastrar: reenviar o mesmo registro
+  // (ex.: fila offline) não cria uma cópia
+  uuidCliente: v.optional(v.string()),
+})
+  .index("by_client_id", ["clientId"])
+  .index("by_uuid_cliente", ["uuidCliente"]);
