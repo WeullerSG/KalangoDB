@@ -1,4 +1,4 @@
-import { relativeTime } from "@/lib/relativeTime";
+import { formatDataBR } from "@/lib/parse";
 import { ChevronRight } from "lucide-react-native";
 import { Pressable, Text, View } from "react-native";
 import { Doc } from "../../../../convex/_generated/dataModel";
@@ -35,7 +35,7 @@ function LizardListItem({ lizard, onPress }: ItemProps) {
 
   const infoLine = [
     lizard.tAr !== undefined ? `${lizard.tAr}°C ar` : null,
-    relativeTime(lizard.notedAt),
+    formatDataBR(lizard.notedAt),
   ]
     .filter(Boolean)
     .join(" · ");
